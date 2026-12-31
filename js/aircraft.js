@@ -462,6 +462,10 @@ function buildAircraftModel(acDef) {
   beam.position.set(acDef.cams.nose.x + 34, -2, 0);
   root.add(beam); acParts.landingBeam = beam;
 
+  if (acDef.id === 'airliner') addWingSurfaces(root, accentMat);
+  acParts.gear = acDef.hasRetractGear ? rigGear(gearGroup, darkMat, bellyMat) : null;
+  acParts.gearPos = state.gearDown ? 1 : 0;
+  upgradeDetail(root, true);
   enableShadows(root);
   aircraftGroup.add(root);
 }
@@ -477,12 +481,20 @@ function updateAircraftVisuals(dt, acDef) {
     acParts.propeller.rotation.x += dt * (8 + state.n1 * 0.45);
   }
   if (acParts.gearGroup) {
-    acParts.gearGroup.visible = state.gearDown || !acDef.hasRetractGear;
+    animateGear(dt);
+  }
+  if (acParts.myFlaps) {
+    const deg = (acDef.flaps[state.flapsIdx] || acDef.flaps[0]).deg;
+    const k = Math.min(1, dt * 1.5);
+    for (const f of acParts.myFlaps) f.rotation.z += (degToRad(deg) * 0.9 - f.rotation.z) * k;
+    const r = (state.controls.smoothRoll || 0) * 0.45;
+    acParts.myAilerons.forEach((a, i) => { a.rotation.z = i ? -r : r; });
   }
   if (acParts.spoilerL && acParts.spoilerR) {
     const ang = state.spoilers ? 0.65 : 0;
-    acParts.spoilerL.rotation.z = ang;
-    acParts.spoilerR.rotation.z = ang;
+    const s = acParts.spoilerL.rotation.z + (ang - acParts.spoilerL.rotation.z) * Math.min(1, dt * 5);
+    acParts.spoilerL.rotation.z = s;
+    acParts.spoilerR.rotation.z = s;
   }
   if (acParts.fanL && acParts.fanR) {
     const fanSpin = dt * (4 + state.n1 * 0.28);
@@ -527,4 +539,79 @@ function updateAircraftVisuals(dt, acDef) {
   for (const s of acParts.strobes) s.visible = state.lightsOn && blink;
   for (const n of acParts.navLights) n.visible = state.lightsOn;
   if (acParts.landingBeam) acParts.landingBeam.visible = state.lightsOn && state.gearDown;
+}
+
+// Tren de aterrizaje: cada pata gira desde su soporte y tiene compuerta
+function rigGear(group, strutMat, doorMat) {
+  return group.children.slice().map((part) => {
+    let pivot = part;
+    let wheels;
+    if (part.isMesh) {
+      const len = Math.abs(part.position.y) * 0.55;
+      pivot = new THREE.Group();
+      pivot.position.copy(part.position);
+      pivot.position.y += len;
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, len, 8), strutMat);
+      strut.position.y = -len / 2;
+      group.remove(part);
+      part.position.set(0, -len, 0);
+      pivot.add(strut, part);
+      group.add(pivot);
+      wheels = [part];
+    } else {
+      wheels = part.children.slice(1);
+    }
+    const side = Math.sign(pivot.position.z);
+    const hinge = new THREE.Group();
+    hinge.position.copy(pivot.position);
+    hinge.position.z += (side || 1) * 0.45;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 0.7), doorMat);
+    door.position.z = -(side || 1) * 0.35;
+    hinge.add(door);
+    group.parent.add(hinge);
+    return { pivot, hinge, side, wheels };
+  });
+}
+
+function animateGear(dt) {
+  if (!acParts.gear) return;
+  const goal = state.gearDown ? 1 : 0;
+  if (state.simTime < 0.5) acParts.gearPos = goal;
+  const step = dt / 4; // 4 segundos, como un avión real pequeño
+  acParts.gearPos += clamp(goal - acParts.gearPos, -step, step);
+  const p = acParts.gearPos;
+  const doors = clamp(p / 0.2, 0, 1);
+  const leg = clamp((p - 0.2) / 0.8, 0, 1);
+  const spin = state.onGround ? dt * state.ias * 0.5 : 0;
+  for (const g of acParts.gear) {
+    const up = (1 - leg) * 1.55;
+    if (g.side) g.pivot.rotation.x = g.side * up;
+    else g.pivot.rotation.z = up;
+    g.pivot.visible = leg > 0.02;
+    g.hinge.rotation.x = (g.side || 1) * doors * 1.5;
+    for (const w of g.wheels) w.rotateY(spin);
+  }
+  const label = document.getElementById('gear-estado');
+  const text = p === 1 ? 'Tren abajo' : p === 0 ? 'Tren arriba' : state.gearDown ? 'Bajando tren…' : 'Subiendo tren…';
+  if (label && label.textContent !== text) label.textContent = text;
+}
+
+// Flaps y alerones visibles del avión de pasajeros
+function addWingSurfaces(root, mat) {
+  const wings = root.children.filter((m) => m.isMesh && m.geometry.parameters && m.geometry.parameters.depth === 17.5);
+  acParts.myFlaps = [];
+  acParts.myAilerons = [];
+  for (const wing of wings) {
+    const inner = wing.position.z < 0 ? 1 : -1;
+    const make = (span, z) => {
+      const geo = new THREE.BoxGeometry(1.2, 0.18, span);
+      geo.translate(-0.6, 0, 0);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(-2.4, 0, z);
+      wing.add(m);
+      return m;
+    };
+    acParts.myFlaps.push(make(7, inner * 3.6));
+    acParts.myAilerons.push(make(5, -inner * 4.5));
+  }
 }
