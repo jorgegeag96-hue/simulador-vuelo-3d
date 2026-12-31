@@ -241,6 +241,7 @@ function updateTelemetryDom(mapDef, acDef) {
   document.getElementById('throttle-knob').style.bottom = (18 + clamp(state.throttle, 0, 1) * 76) + '%';
   document.getElementById('cam-label').textContent = CAMERAS[state.cameraIndex];
 
+  // Alert banner
   const banner = document.getElementById('alert-banner');
   let alertTxt = '';
   let isWarn = false;
@@ -274,8 +275,25 @@ function togglePause() {
 }
 
 function bindEvents() {
+  // Buttons
   document.getElementById('btn-start').onclick = startMission;
   document.getElementById('btn-cam').onclick = toggleCamera;
+  document.getElementById('btn-pfd').onclick = () => {
+    state.pfdVisible = !state.pfdVisible;
+    showToast(state.pfdVisible ? 'PFD Airbus activo' : 'PFD oculto');
+  };
+  document.getElementById('btn-radar-mode').onclick = () => {
+    state.radarMode = state.radarMode === 'track' ? 'north' : 'track';
+    document.getElementById('radar-mode-lbl').textContent = state.radarMode === 'track' ? 'TRK' : 'NTH';
+    showToast(state.radarMode === 'track' ? 'Radar: Track-Up (dinámico)' : 'Radar: North-Up');
+  };
+  document.getElementById('btn-radar-rng').onclick = () => {
+    const ranges = [10, 20, 40];
+    const next = ranges[(ranges.indexOf(state.radarRangeKm) + 1) % ranges.length];
+    state.radarRangeKm = next;
+    document.getElementById('radar-rng-lbl').textContent = next + 'k';
+    showToast(`Radar rango: ${next} km`);
+  };
   document.getElementById('btn-guide').onclick = openGuide;
   document.getElementById('btn-menu-guide').onclick = openGuide;
   document.getElementById('btn-pause-guide').onclick = openGuide;
@@ -310,6 +328,7 @@ function bindEvents() {
     document.getElementById('btn-audio').textContent = AudioSys.enabled ? '🔊' : '🔇';
   };
 
+  // System buttons
   document.getElementById('btn-gear').onclick = () => {
     const ac = getAircraftById(state.acId);
     if (!ac.hasRetractGear) return showToast('Tren fijo en esta aeronave');
@@ -361,6 +380,7 @@ function bindEvents() {
     showToast(`Trim ${state.trimDeg.toFixed(1)}°`);
   };
 
+  // Autopilot toggles
   document.getElementById('btn-ap').onclick = () => {
     AudioSys.init(); AudioSys.click();
     state.ap.master = !state.ap.master;
@@ -391,10 +411,12 @@ function bindEvents() {
     syncSystemButtons(getAircraftById(state.acId));
   };
 
+  // Guide tabs
   document.querySelectorAll('#guide-tabs .tab-btn').forEach(btn => {
     btn.onclick = () => renderGuideTab(btn.dataset.tab);
   });
 
+  // Throttle drag
   const track = document.getElementById('throttle-track');
   let draggingThr = false;
   const setThrFromEvent = (e) => {
@@ -408,6 +430,7 @@ function bindEvents() {
   track.addEventListener('pointermove', (e) => { if (draggingThr) setThrFromEvent(e); });
   track.addEventListener('pointerup', () => { draggingThr = false; });
 
+  // Touch joystick
   const pad = document.getElementById('joy-pad');
   const knob = document.getElementById('joy-knob');
   let joyActive = false;
@@ -433,10 +456,14 @@ function bindEvents() {
     state.controls.joyPitch = 0;
   });
 
+  // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     keys[k] = true;
     if (k === 'c') toggleCamera();
+    else if (k === 'i') document.getElementById('btn-pfd').click();
+    else if (k === 't') document.getElementById('btn-radar-mode').click();
+    else if (k === 'u') document.getElementById('btn-radar-rng').click();
     else if (k === 'p') togglePause();
     else if (k === 'h') {
       const g = document.getElementById('guide-overlay');
