@@ -190,24 +190,42 @@ function stepPhysics(dt, mapDef, acDef) {
     state.yaw += (turnRate + state.yawVel) * dt;
   }
 
+  // Forward acceleration & drag (flight-idle N1 reads ~18%, effective thrust ~0%)
   const rho = Math.max(0.35, 1.225 * Math.exp(-Math.max(0, state.y) / 9500));
   const v = Math.max(0, state.speed);
-  const thrustFactor = state.engineOut || !hasFuel ? 0 : (state.n1 / 100);
+  const effN1 = state.revActive && acDef.hasRev
+    ? state.n1
+    : clamp((state.n1 - 18) / 82, 0, 1.35);
+  const thrustFactor = state.engineOut || !hasFuel ? 0 : effN1;
   const abMult = state.abActive && acDef.hasAB ? acDef.abMultiplier : 1.0;
   let thrustAcc = (acDef.thrustN / acDef.mass) * thrustFactor * abMult * (state.revActive && state.onGround ? -0.65 : 1.0);
   const maxMs = acDef.maxSpeedKts * (state.abActive && acDef.hasAB ? 1.24 : 1.0) * KTS_TO_MS;
 
+  // AoA from pitch vs actual flight-path angle (gamma)
+  const horizSpd = Math.max(1, Math.hypot(state.vx || 0, state.vz || 0));
+  const gammaRad = state.onGround ? 0 : Math.atan2(state.vy || 0, horizSpd);
+  const aoaDeg = state.onGround ? 0 : clamp(radToDeg(state.pitch - gammaRad), -18, 35);
+  state.aoaDeg = aoaDeg;
+
+  // Parasitic + induced drag (increases sharply with AoA, G-load, and stall)
+  const inducedCd = state.onGround ? 0 : 0.00055 * aoaDeg * aoaDeg + 0.008 * Math.max(0, (state.gLoad || 1) - 1);
+  const stallCd = state.stallWarn ? 0.14 : 0;
   const cd = acDef.dragBase
     + flap.cd
+    + inducedCd
+    + stallCd
     + (state.gearDown && acDef.hasRetractGear ? acDef.gearDrag : 0)
     + (state.spoilers ? acDef.spoilerDrag : 0);
 
-  const dragAcc = (cd * 1.15) * (v * v) / Math.max(60, maxMs * 0.62) + (state.onGround ? 0.35 : 0);
-  const gravitySlope = -9.81 * Math.sin(state.pitch);
+  const dragAcc = (cd * 1.15) * (v * v) / Math.max(60, maxMs * 0.62) + (state.onGround ? 0.28 : 0);
+  // True longitudinal gravity deceleration along climb/flight path
+  const effClimbRad = state.onGround ? 0 : (state.pitch * 0.7 + gammaRad * 0.3);
+  const gravitySlope = -9.81 * Math.sin(effClimbRad);
   const brakeAcc = state.onGround && state.braking ? acDef.brakeDecel : 0;
 
   let nextSpeed = v + (thrustAcc - dragAcc + gravitySlope - brakeAcc) * dt;
   if (nextSpeed > maxMs * 1.08) nextSpeed = lerp(nextSpeed, maxMs * 1.08, Math.min(1, dt * 1.5));
+  // No artificial minimum airspeed floor in mid-air (only clamp >= 0)
   state.speed = Math.max(0, nextSpeed);
   state.ias = state.speed * MS_TO_KTS * Math.sqrt(rho / 1.225);
   state.mach = (state.speed / 340.3);
@@ -218,28 +236,51 @@ function stepPhysics(dt, mapDef, acDef) {
   const cosY = Math.cos(state.yaw);
   const sinY = Math.sin(state.yaw);
 
-  const stallKts = flap.stallKts;
-  const aoa = clamp(radToDeg(state.pitch) - (state.onGround ? 0 : radToDeg(Math.atan2(state.vy, Math.max(1, state.speed))) * 0.25), -15, 28);
-  state.aoaDeg = aoa;
-  state.stallWarn = !state.onGround && state.ias < stallKts * 0.96 && state.speed > 5;
+  // Load-factor adjusted stall speed (Vs * sqrt(max(1, G))) + critical AoA with hysteresis
+  const baseStallKts = flap.stallKts;
+  const loadFactor = Math.max(1.0, Math.abs(state.gLoad || 1.0));
+  const effStallKts = baseStallKts * Math.sqrt(Math.min(loadFactor, 2.5));
+  const critAoADeg = acDef.category === 'mil' ? 24 : 16;
+
+  if (!state.onGround) {
+    if (state.stallWarn) {
+      if (state.ias > effStallKts * 1.08 && aoaDeg < critAoADeg - 2) {
+        state.stallWarn = false;
+      }
+    } else if (state.ias < effStallKts || aoaDeg > critAoADeg) {
+      state.stallWarn = true;
+    }
+  } else {
+    state.stallWarn = false;
+  }
 
   let climbRateMs = state.speed * sinP;
   if (!state.onGround) {
     if (state.stallWarn) {
-      climbRateMs -= 11.5;
-      state.pitch = lerp(state.pitch, -0.22, Math.min(1, dt * 0.9));
+      // Genuine stall: severe lift loss, buffet, strong nose-drop, mild wing drop
+      const sinkSeverity = clamp(1.2 - state.ias / Math.max(30, effStallKts), 0.35, 1.15);
+      climbRateMs -= 9.81 * (1.05 + sinkSeverity * 0.9);
+      state.pitchVel = lerp(state.pitchVel, -0.22, Math.min(1, dt * 3.5));
+      state.pitch = clamp(state.pitch - 0.24 * dt, -Math.PI * 0.42, Math.PI * 0.42);
+      if (Math.abs(state.roll) > 0.04) {
+        state.roll = clamp(state.roll + Math.sign(state.roll) * 0.22 * dt, -Math.PI * 0.48, Math.PI * 0.48);
+      } else {
+        state.roll += Math.sin(state.simTime * 7.3) * 0.06 * dt;
+      }
+      state.camShake = Math.max(state.camShake, 0.42);
       disengageAutopilot('PÉRDIDA (STALL)');
+    } else {
+      const liftRatio = clamp((state.ias / Math.max(35, effStallKts)) ** 1.7, 0.15, 1.2);
+      if (liftRatio < 1.0) climbRateMs -= (1 - liftRatio) * 9.81;
+      climbRateMs += flap.cl * 1.4 * clamp(state.ias / Math.max(35, baseStallKts), 0.3, 1.05);
     }
-    const liftRatio = clamp((state.ias / Math.max(40, stallKts)) ** 1.6, 0.2, 1.4);
-    if (liftRatio < 1.0) climbRateMs -= (1 - liftRatio) * 9.8;
-    climbRateMs += flap.cl * 1.8 * clamp(state.ias / stallKts, 0.3, 1.1);
   }
 
   state.vx = state.speed * cosP * cosY + state.windX * (state.onGround ? 0 : 0.45);
   state.vz = -state.speed * cosP * sinY + state.windZ * (state.onGround ? 0 : 0.45);
   state.vy = state.onGround ? 0 : climbRateMs;
 
-  if (state.onGround && state.ias >= stallKts * 0.95 && state.pitch > 0.045) {
+  if (state.onGround && state.ias >= baseStallKts * 0.95 && state.pitch > 0.045) {
     state.onGround = false;
     state.hasTakenOff = true;
     state.vy = Math.max(1.5, state.speed * sinP);
