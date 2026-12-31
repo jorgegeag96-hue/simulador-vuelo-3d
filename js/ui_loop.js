@@ -183,7 +183,7 @@ function showDebrief(res) {
 }
 
 function syncThrottleUi(acDef) {
-  document.getElementById('thr-lbl').textContent = acDef.engLabel + ' / EMP';
+  document.getElementById('thr-lbl').textContent = 'Acelerador';
   document.getElementById('btn-rev').style.display = acDef.hasRev ? 'inline-block' : 'none';
   document.getElementById('throttle-rev-line').style.display = acDef.hasRev ? 'block' : 'none';
   document.getElementById('throttle-rev-tag').style.display = acDef.hasRev ? 'block' : 'none';
