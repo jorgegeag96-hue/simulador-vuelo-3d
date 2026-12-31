@@ -504,7 +504,7 @@ function buildAirportMesh(ap, mapDef) {
     const lGeo = new THREE.ConeGeometry(4.8, 15, 6);
     for (let i = 0; i < 42; i++) {
       const tx = (hash2(i + ap.x, 2.1) - 0.5) * (ap.len + 600);
-      const tz = i % 2 === 0 ? (ap.wid * 1.9 + hash2(i, 7.3) * 180) : (-ap.wid * 5.6 - hash2(i, 4.9) * 160);
+      const tz = i % 2 === 0 ? (ap.wid * 1.9 + hash2(i, 7.3) * 180) : (-ap.wid * 4.3 - 110 - hash2(i, 4.9) * 160);
       const tree = new THREE.Group();
       const s = 0.78 + hash2(i, 9.2) * 0.7;
       tree.scale.set(s, s, s);
@@ -516,6 +516,7 @@ function buildAirportMesh(ap, mapDef) {
     }
   }
 
+  decorateAirport(g, ap, mapDef, pad);
   return g;
 }
 
@@ -525,6 +526,7 @@ function buildWorld(mapDef) {
   }
   radarDishes = [];
   beaconMeshes = [];
+  airportAnims = [];
 
   scene.background = new THREE.Color(mapDef.fogColor);
   scene.fog = new THREE.FogExp2(mapDef.fogColor, mapDef.fogDensity);
@@ -534,8 +536,8 @@ function buildWorld(mapDef) {
   sunLight = new THREE.DirectionalLight(mapDef.sunColor, 1.48);
   sunLight.position.copy(sunOffset);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.width = 2048;
-  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.mapSize.width = window.innerWidth > 1000 ? 4096 : 2048;
+  sunLight.shadow.mapSize.height = window.innerWidth > 1000 ? 4096 : 2048;
   sunLight.shadow.camera.near = 60;
   sunLight.shadow.camera.far = 2200;
   sunLight.shadow.bias = -0.0004;
@@ -661,9 +663,11 @@ function buildWorld(mapDef) {
   ring.rotation.x = Math.PI / 2; ring.position.y = 220;
   destMarker.add(pillar, ring);
   worldGroup.add(destMarker);
+  upgradeDetail(worldGroup, false);
 }
 
 function updateEnvironmentVisuals(dt, mapDef, destAp) {
+  animateAirport(state.simTime);
   for (const d of radarDishes) d.rotation.y += dt * 1.1;
   const blink = Math.floor(state.simTime * 2.2) % 2 === 0;
   for (const b of beaconMeshes) b.visible = blink;
