@@ -72,15 +72,20 @@ function getTerrainHeight(x, z, mapDef) {
     const loc = worldToAirportLocal(x, z, ap);
     const lx = loc.lx;
     const lz = loc.lz;
-    const halfL = ap.len * 0.5 + 320;
-    const halfW = Math.max(260, ap.wid * 4.5);
+    // Meseta del aeródromo: cubre pista, calles de rodaje y plataforma
+    const halfL = ap.len * 0.5 + 380;
+    const halfW = Math.max(300, ap.wid * 5.2);
     const nx = Math.max(0, Math.abs(lx) - halfL);
     const nz = Math.max(0, Math.abs(lz) - halfW);
     const distOutside = Math.hypot(nx, nz);
-    const blendDist = 1150;
     if (distOutside <= 0) {
       return ap.elev;
-    } else if (distOutside < blendDist) {
+    }
+    // La banda de transición se ensancha con el desnivel para que el terreno
+    // baje/suba con una pendiente suave (nunca un escalón ni un corte vertical).
+    const drop = Math.abs(getRawTerrainHeight(ap.x, ap.z, mapDef) - ap.elev);
+    const blendDist = Math.max(1600, Math.min(9000, 900 + drop * 9));
+    if (distOutside < blendDist) {
       const t = distOutside / blendDist;
       const smooth = t * t * (3 - 2 * t);
       h = lerp(ap.elev, h, smooth);

@@ -1,0 +1,230 @@
+/* ============================================================================
+   Simulador de Vuelo 3D — capa de interfaz para móvil / tableta táctil
+   Este archivo SOLO se carga desde mobile.html. La versión de escritorio
+   (index.html + styles.css) no se ve afectada en absoluto.
+   ========================================================================== */
+
+html.mobile-ui, html.mobile-ui body {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---------- Barra superior compacta ---------- */
+html.mobile-ui #top-bar {
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: calc(env(safe-area-inset-left, 0px) + 6px);
+  right: calc(env(safe-area-inset-right, 0px) + 6px);
+  gap: 5px;
+}
+html.mobile-ui .telemetry-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 4px 10px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+html.mobile-ui .telemetry-strip::-webkit-scrollbar { display: none; }
+html.mobile-ui .tel-item { flex: 0 0 auto; min-width: 46px; }
+html.mobile-ui .tel-label { font-size: 8px; }
+html.mobile-ui .tel-val { font-size: 12px; }
+
+html.mobile-ui #top-bar .top-group:last-child {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+html.mobile-ui #top-bar .top-group:last-child::-webkit-scrollbar { display: none; }
+html.mobile-ui #top-bar .icon-btn {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  font-size: 11px;
+  border-radius: 11px;
+}
+
+/* ---------- Mandos inferiores ---------- */
+html.mobile-ui #flight-controls {
+  left: calc(env(safe-area-inset-left, 0px) + 6px);
+  right: calc(env(safe-area-inset-right, 0px) + 6px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  grid-template-areas:
+    "docks docks"
+    "joy throttle";
+  gap: 6px;
+  align-items: end;
+  justify-items: stretch;
+}
+
+/* Joystick táctil grande (se usa el id para ganar en especificidad a styles.css) */
+html.mobile-ui #flight-controls > .ctrl-panel.hide-desktop {
+  grid-area: joy;
+  display: block;
+  justify-self: start;
+  position: static !important;
+  inset: auto !important;
+}
+html.mobile-ui .joy-wrap {
+  width: 128px;
+  height: 128px;
+  background: rgba(6, 14, 26, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+html.mobile-ui .joy-ring { inset: 18px; border-width: 2px; }
+html.mobile-ui .joy-knob { width: 46px; height: 46px; }
+
+html.mobile-ui #flight-controls > .center-docks { grid-area: docks; max-width: 100%; width: 100%; justify-content: flex-start; }
+
+/* Acelerador horizontal, alineado a la derecha */
+html.mobile-ui #flight-controls > .ctrl-panel:first-child { grid-area: throttle; justify-self: stretch; }
+html.mobile-ui .throttle-wrap {
+  width: 100%;
+  overflow: hidden;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 14px;
+}
+html.mobile-ui .throttle-label { font-size: 9px; }
+html.mobile-ui .throttle-val { font-size: 13px; min-width: 44px; }
+html.mobile-ui .throttle-track {
+  flex: 1 1 auto;
+  width: auto;
+  height: 30px;
+  border-radius: 15px;
+  margin: 0 12px 0 12px;   /* deja sitio a la palanca en los extremos */
+}
+html.mobile-ui .throttle-ab-zone {
+  top: auto; left: 0; right: auto; bottom: 0;
+  width: 22%; height: 100%;
+  border-radius: 0 15px 15px 0;
+  background: linear-gradient(90deg, rgba(249, 115, 22, 0.15), rgba(249, 115, 22, 0.5));
+}
+html.mobile-ui .throttle-rev-line {
+  left: 18%; right: auto; top: 2px; bottom: 2px;
+  width: 1px; height: auto;
+}
+html.mobile-ui .throttle-rev-tag { bottom: auto; top: 50%; left: 12%; right: auto; transform: translateY(-50%); color: var(--amber); }
+html.mobile-ui .throttle-knob {
+  top: -4px !important;
+  bottom: auto !important;
+  height: auto !important;
+  left: 18%;
+  width: 16px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  position: absolute;
+}
+html.mobile-ui .thr-btn-row { flex-direction: column; gap: 4px; width: auto; flex: 0 0 auto; }
+html.mobile-ui .mini-btn { min-width: 62px; min-height: 28px; font-size: 9.5px; padding: 3px 6px; }
+
+/* Docks: una sola fila desplazable, sin saltos de línea */
+html.mobile-ui .center-docks { grid-area: docks; max-width: 100%; width: 100%; gap: 4px; }
+html.mobile-ui .ap-dock, html.mobile-ui .sys-dock {
+  flex-wrap: wrap;
+  overflow: visible;
+  justify-content: center;
+  padding: 4px 5px;
+  gap: 4px;
+}
+html.mobile-ui .ap-dock { margin-bottom: 4px; }
+html.mobile-ui .ap-dock::-webkit-scrollbar,
+html.mobile-ui .sys-dock::-webkit-scrollbar { display: none; }
+html.mobile-ui .sys-btn {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 10.5px;
+}
+html.mobile-ui .dock-tag { display: none; }
+html.mobile-ui [data-key]::after { display: none; }
+
+/* Panel de mandos ocultable (botón «Mandos») */
+html.mobile-ui.mandos-ocultos .center-docks { display: none; }
+html.mobile-ui.mandos-ocultos #flight-controls {
+  grid-template-areas:
+    "joy throttle"
+    "joy throttle";
+}
+html.mobile-ui.mandos-ocultos #flight-controls > .center-docks { display: none; }
+
+/* ---------- Botones extra de la versión móvil ---------- */
+html.mobile-ui .icon-btn.activo {
+  background: rgba(16, 185, 129, 0.32);
+  border-color: rgba(52, 211, 153, 0.85);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
+}
+
+/* Panel flotante del giroscopio */
+#tilt-panel {
+  position: fixed;
+  z-index: 14;
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--glass-strong);
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text);
+  text-align: center;
+}
+#tilt-panel.visible { display: flex; }
+#tilt-panel .tilt-state { font-size: 9px; color: var(--muted); letter-spacing: 0.06em; }
+#tilt-panel .tilt-state.ok { color: var(--emerald); }
+#tilt-panel .tilt-axes { display: flex; flex-direction: column; gap: 4px; }
+#tilt-panel .tilt-axis {
+  position: relative;
+  width: 58px; height: 8px;
+  border-radius: 4px;
+  background: rgba(2, 6, 14, 0.7);
+  border: 1px solid rgba(148, 197, 255, 0.25);
+  overflow: hidden;
+}
+#tilt-panel .tilt-axis i {
+  position: absolute; top: 0; bottom: 0;
+  left: 50%; width: 2px;
+  background: var(--cyan);
+  transform: translateX(-50%);
+}
+#tilt-panel .mini-btn { min-width: 58px; }
+
+/* ---------- Detalles táctiles ---------- */
+html.mobile-ui .overlay { padding: 10px; }
+html.mobile-ui .menu-card { padding: 14px; max-height: 94vh; }
+html.mobile-ui .modal-actions .primary-btn,
+html.mobile-ui .modal-actions .icon-btn { padding: 10px 16px; }
+
+/* Pantallas bajas (móvil en horizontal): todo más compacto */
+@media (max-height: 480px) {
+  html.mobile-ui .joy-wrap { width: 104px; height: 104px; }
+  html.mobile-ui .joy-knob { width: 38px; height: 38px; }
+  html.mobile-ui #flight-controls { grid-template-columns: 108px minmax(0, 1fr); gap: 4px; }
+  html.mobile-ui .sys-btn { min-height: 30px; padding: 4px 8px; font-size: 10px; }
+  html.mobile-ui .throttle-track { height: 24px; }
+  html.mobile-ui #top-bar .icon-btn { padding: 6px 8px; }
+}
+
+/* Tabletas: joystick algo mayor y docks centrados */
+@media (min-width: 700px) {
+  html.mobile-ui #flight-controls { grid-template-columns: 152px minmax(0, 1fr); }
+  html.mobile-ui .joy-wrap { width: 148px; height: 148px; }
+  html.mobile-ui .joy-knob { width: 52px; height: 52px; }
+}

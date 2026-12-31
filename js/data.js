@@ -642,6 +642,8 @@ const state = {
     yaw: 0,
     joyPitch: 0,
     joyRoll: 0,
+    tiltPitch: 0,
+    tiltRoll: 0,
     smoothPitch: 0,
     smoothRoll: 0,
     smoothYaw: 0

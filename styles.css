@@ -634,3 +634,34 @@ kbd {
   .throttle-wrap { flex-direction: row; width: auto; gap: 8px; }
   .thr-btn-row { flex-direction: row; }
 }
+
+/* ================= v2.4: una sola línea de mandos en escritorio ================= */
+/* Todos los botones de sistema (incluido el compensador de morro) van en la misma
+   línea: los rótulos son cortos y el bloque no se parte si hay ancho suficiente. */
+@media (min-width: 901px) {
+  .ap-dock, .sys-dock {
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+  .sys-btn {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+  .center-docks { max-width: min(100%, 780px); }
+}
+
+/* El joystick táctil flota sobre el acelerador en pantallas híbridas, para que
+   nunca reste ancho a los mandos ni provoque saltos de línea. */
+@media (pointer: coarse) {
+  #flight-controls > .ctrl-panel.hide-desktop {
+    display: block;
+    grid-area: auto;
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    justify-self: auto;
+  }
+  #flight-controls { position: fixed; }
+}

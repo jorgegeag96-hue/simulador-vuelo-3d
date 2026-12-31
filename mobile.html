@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es" class="mobile-ui">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Simulador de Vuelo 3D v2.4 — Versión Móvil (táctil + giroscopio)</title>
+<meta name="theme-color" content="#050b14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/textures.js"></script>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="css/mobile.css">
+</head>
+<body>
+<div id="game-container">
+  <canvas id="three-canvas"></canvas>
+  <canvas id="hud-canvas"></canvas>
+</div>
+
+<!-- Viñeta cinematográfica -->
+<div id="vignette"></div>
+
+<!-- Pantalla de carga -->
+<div id="loading" class="overlay">
+  <div class="modal-card glass loading-card">
+    <h2>Simulador de Vuelo 3D</h2>
+    <p class="modal-sub">Cargando texturas y materiales PBR…</p>
+    <div class="load-track"><div id="load-fill"></div></div>
+    <p class="load-pct" id="load-pct">0%</p>
+  </div>
+</div>
+
+<!-- Top Flight Telemetry Bar -->
+<div id="top-bar">
+  <div class="top-group">
+    <div class="telemetry-strip glass">
+      <div class="tel-item"><span class="tel-label">Velocidad kt</span><span class="tel-val cyan" id="tel-ias">0</span></div>
+      <div class="tel-item"><span class="tel-label">Altitud ft</span><span class="tel-val" id="tel-alt">0</span></div>
+      <div class="tel-item"><span class="tel-label">Subida ft/min</span><span class="tel-val" id="tel-vs">0</span></div>
+      <div class="tel-item"><span class="tel-label">Rumbo</span><span class="tel-val emerald" id="tel-hdg">090°</span></div>
+      <div class="tel-item"><span class="tel-label" id="tel-eng-lbl">N1</span><span class="tel-val" id="tel-n1">22%</span></div>
+      <div class="tel-item"><span class="tel-label">Fuerza G</span><span class="tel-val" id="tel-g">1.0</span></div>
+      <div class="tel-item"><span class="tel-label">Destino</span><span class="tel-val amber" id="tel-dest">—</span></div>
+      <div class="tel-item"><span class="tel-label">Combustible</span><span class="tel-val" id="tel-fuel">100%</span></div>
+      <div class="tel-item hide-sm"><span class="tel-label">VIENTO</span><span class="tel-val amber" id="tel-wind">0 kt</span></div>
+    </div>
+  </div>
+  <div class="top-group">
+    <button class="icon-btn" id="btn-cam" title="Cambiar cámara (C)">🎥 <span id="cam-label">Persecución</span></button>
+    <button class="icon-btn" id="btn-pfd" title="Mostrar/ocultar instrumentos PFD (I)">🧭 <span class="hide-sm">Instrumentos</span></button>
+    <button class="icon-btn" id="btn-radar-mode" title="Alternar Radar Track-Up / North-Up (T)">◎ <span id="radar-mode-lbl">TRK</span></button>
+    <button class="icon-btn" id="btn-radar-rng" title="Cambiar rango de radar (U)"><span id="radar-rng-lbl">20k</span></button>
+    <button class="icon-btn" id="btn-guide" title="Guía / Cabina (H)">📘 <span class="hide-sm">Guía</span></button>
+    <button class="icon-btn" id="btn-audio" title="Sonido (M)">🔊</button>
+    <button class="icon-btn" id="btn-pause" title="Pausa (P)">⏸</button>
+    <button class="icon-btn" id="btn-restart" title="Reiniciar">↻</button>
+    <button class="icon-btn" id="btn-menu" title="Menú">☰</button>
+  </div>
+</div>
+
+<div id="alert-banner"></div>
+<div id="toast"></div>
+
+<!-- Bottom Flight Controls -->
+<div id="flight-controls">
+  <div class="ctrl-panel">
+    <div class="throttle-wrap glass">
+      <span class="throttle-label" id="thr-lbl">Acelerador</span>
+      <span class="throttle-val" id="thr-val">0%</span>
+      <div class="throttle-track" id="throttle-track">
+        <div class="throttle-ab-zone" id="throttle-ab-zone"></div>
+        <div class="throttle-rev-line" id="throttle-rev-line"></div>
+        <div class="throttle-rev-tag" id="throttle-rev-tag">REV</div>
+        <div class="throttle-knob" id="throttle-knob" style="bottom: 18%;"></div>
+      </div>
+      <div class="thr-btn-row">
+        <button class="mini-btn" id="btn-rev" data-key="R" title="Empuje reverso (R)">Reversa</button>
+        <button class="mini-btn ab-btn" id="btn-ab" data-key="K" title="Postquemador (Shift / K)">Turbo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="center-docks">
+    <!-- Autopilot Strip -->
+    <div class="ap-dock glass">
+      <span class="dock-tag">Automático</span>
+      <button class="sys-btn ap-btn" id="btn-ap" data-key="Z" title="Piloto Automático Maestro (Z)"><span class="dot" id="dot-ap"></span>Automático</button>
+      <button class="sys-btn ap-btn" id="btn-ap-nav" data-key="N" title="Rumbo / NAV al destino (N)"><span class="dot" id="dot-ap-nav"></span>Ruta</button>
+      <button class="sys-btn ap-btn" id="btn-ap-alt" data-key="V" title="Mantener Altitud (V)"><span class="dot" id="dot-ap-alt"></span>Altitud <span id="ap-alt-val">3500</span></button>
+      <button class="sys-btn ap-btn" id="btn-ap-spd" data-key="X" title="Auto-Throttle / Velocidad (X)"><span class="dot" id="dot-ap-spd"></span>Velocidad <span id="ap-spd-val">220</span></button>
+    </div>
+
+    <!-- Systems Dock -->
+    <div class="sys-dock glass">
+      <button class="sys-btn on" id="btn-gear" data-key="G" title="Tren de aterrizaje (G)"><span class="dot green" id="dot-gear"></span><span id="gear-estado">Tren abajo</span></button>
+      <button class="sys-btn" id="btn-flaps" data-key="F" title="Flaps (F)">Flaps <span id="flaps-val">0°</span></button>
+      <button class="sys-btn" id="btn-spoilers" data-key="E" title="Aerofreno / Spoilers (S / E)"><span class="dot" id="dot-spoilers"></span>Aerofrenos</button>
+      <button class="sys-btn" id="btn-brake" data-key="B" title="Frenos de rueda (B / Espacio)">Frenos</button>
+      <button class="sys-btn on" id="btn-lights" data-key="L" title="Luces (L)"><span class="dot green" id="dot-lights"></span>Luces</button>
+      <button class="sys-btn trim-btn" id="btn-trim-dn" data-key="[" title="Compensar morro abajo ([)">Morro abajo</button>
+      <button class="sys-btn trim-btn" id="btn-trim-up" data-key="]" title="Compensar morro arriba (])">Morro arriba</button>
+    </div>
+  </div>
+
+  <div class="ctrl-panel hide-desktop">
+    <div class="joy-wrap glass" id="joy-pad">
+      <div class="joy-ring"></div>
+      <div class="joy-knob" id="joy-knob"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Menu Overlay -->
+<div id="menu-overlay" class="overlay">
+  <div class="menu-card glass">
+    <div class="menu-header">
+      <div>
+        <div class="badge-row">
+          <span class="badge cyan">v2.4 Móvil</span>
+          <span class="badge emerald">5 Aeronaves</span>
+          <span class="badge amber">3 Mapas Grandes</span>
+          <span class="badge">Texturas PBR</span>
+          <span class="badge emerald">Táctil + Giroscopio</span>
+        </div>
+        <h1>Simulador de Vuelo 3D</h1>
+        <p class="menu-sub">Versión táctil: palanca en pantalla, acelerador deslizante y control por giroscopio opcional. Cabinas realistas, piloto automático y alertas GPWS.</p>
+      </div>
+      <button class="icon-btn" id="btn-menu-guide">📘 Guía / Cabina</button>
+    </div>
+
+    <div class="menu-grid">
+      <div class="menu-section">
+        <label class="sec-label">1. Aeronave</label>
+        <div class="card-grid" id="aircraft-list"></div>
+      </div>
+
+      <div class="menu-section">
+        <label class="sec-label">2. Mapa</label>
+        <div class="card-grid" id="map-list"></div>
+      </div>
+    </div>
+
+    <div class="menu-section">
+      <div class="sec-header-row">
+        <label class="sec-label">3. Misión / Ruta</label>
+        <div class="route-selects" id="free-flight-selectors">
+          <label>Origen:
+            <select id="sel-origin"></select>
+          </label>
+          <label>Destino:
+            <select id="sel-dest"></select>
+          </label>
+        </div>
+      </div>
+      <div class="mission-grid" id="mission-list"></div>
+    </div>
+
+    <div class="menu-footer">
+      <div class="hint-strip">
+        <span><kbd>Palanca</kbd> Cabeceo y alabeo</span>
+        <span><kbd>Giro</kbd> Inclina el dispositivo</span>
+        <span><kbd>Deslizar</kbd> Acelerador</span>
+        
+        <span><kbd>🎥</kbd> Cambiar cámara</span>
+        <span><kbd>Automático</kbd> Piloto automático</span>
+        <span><kbd>Mandos</kbd> Ocultar controles</span>
+      </div>
+      <div class="menu-mobile-actions">
+        <button class="icon-btn" id="btn-tilt-menu" title="Activar o desactivar el giroscopio">🧭 Giroscopio</button>
+        <button class="primary-btn" id="btn-start">Despegar ✈</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Guía / Cabina Interactive Modal -->
+<div id="guide-overlay" class="overlay hidden">
+  <div class="guide-card glass">
+    <div class="guide-header">
+      <h2>📘 Guía de Cabina e Instrumentos</h2>
+      <button class="icon-btn" id="btn-guide-close">✕ Cerrar</button>
+    </div>
+    <div class="guide-tabs" id="guide-tabs">
+      <button class="tab-btn active" data-tab="instruments">Instrumentos</button>
+      <button class="tab-btn" data-tab="controls">Controles</button>
+      <button class="tab-btn" data-tab="aircraft">Aeronaves</button>
+      <button class="tab-btn" data-tab="autopilot">Piloto Automático</button>
+      <button class="tab-btn" data-tab="flight">Cómo Volar</button>
+    </div>
+    <div class="guide-body" id="guide-body"></div>
+  </div>
+</div>
+
+<!-- Pause Overlay -->
+<div id="pause-overlay" class="overlay hidden">
+  <div class="modal-card glass">
+    <h2>Vuelo en Pausa</h2>
+    <p class="modal-sub" id="pause-info">—</p>
+    <div class="modal-actions">
+      <button class="primary-btn" id="btn-resume">Reanudar</button>
+      <button class="icon-btn" id="btn-pause-guide">📘 Guía</button>
+      <button class="icon-btn" id="btn-pause-restart">↻ Reiniciar</button>
+      <button class="icon-btn" id="btn-pause-menu">☰ Menú</button>
+    </div>
+  </div>
+</div>
+
+<!-- Debrief Overlay -->
+<div id="debrief-overlay" class="overlay hidden">
+  <div class="modal-card glass">
+    <div class="debrief-grade" id="debrief-grade">BUENO</div>
+    <h2 id="debrief-title">Aterrizaje Completado</h2>
+    <p class="modal-sub" id="debrief-sub">—</p>
+    <div class="debrief-stats" id="debrief-stats"></div>
+    <div class="modal-actions">
+      <button class="primary-btn" id="btn-debrief-retry">Reintentar</button>
+      <button class="icon-btn" id="btn-debrief-next">Siguiente Misión</button>
+      <button class="icon-btn" id="btn-debrief-menu">☰ Menú</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/airport_extra.js"></script>
+<script src="js/aircraft.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/ui_loop.js"></script>
+<script src="js/mobile_input.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# Simulador de Vuelo 3D — v2.3 (Gráficos PBR + interfaz)
+# Simulador de Vuelo 3D — v2.4 (PBR + interfaz + versión móvil)
 
 Simulador de vuelo 3D en el navegador, en español, con 5 aeronaves, 3 mapas grandes
 y 4 aeródromos por mapa. Funciona con **Three.js r128** y no necesita compilación:
@@ -73,11 +73,50 @@ basta con abrir `index.html` desde un servidor estático.
 - La plataforma de césped del aeródromo se funde con el terreno mediante `alphaMap`,
   sin dejar un rectángulo visible.
 
+## Novedades de la v2.4 — Pistas, versión móvil y una sola línea de mandos
+
+### Pistas de aterrizaje de todos los mapas
+- **Nivelación del terreno proporcional al desnivel**: la meseta del aeródromo cubre
+  pista, calles de rodaje y plataforma (`len/2 + 380` × `max(300, wid·5.2)`) y la banda
+  de transición se ensancha con la altura del terreno (`900 + desnivel·9`, entre 1,6 y
+  9 km) para que el terreno baje con una pendiente suave y no como un escalón.
+- Resultado medido en los 12 aeródromos de los 3 mapas: la pista y la plataforma quedan
+  a **±3 m** del plano de pista (antes hasta ±49 m en los aeródromos de montaña) y el
+  talud perimetral queda en **1–3,6°** (antes hasta 43°, con cortados verticales).
+  Ya no hay pistas enterradas ni plataformas colgando en el aire.
+
+### Versión móvil (archivos nuevos, escritorio intacto)
+- **`mobile.html`** + **`css/mobile.css`** + **`js/mobile_input.js`**: la interfaz táctil
+  vive en archivos propios. `index.html`, `styles.css` y el resto del código de
+  escritorio no se modifican para ella; el único cambio compartido es un canal opcional
+  de giroscopio en `state.controls` que en escritorio siempre vale 0.
+- **`mobile.html`**: barra superior compacta con telemetría desplazable, palanca (joystick)
+  grande a la izquierda, acelerador horizontal deslizante con reversa, y los mandos en
+  dos filas centradas, siempre visibles y pulsables con el dedo (34 px de alto mínimo).
+- **Controles táctiles**: la palanca usa el eje vertical de la pantalla; el acelerador se
+  desliza en horizontal; botón **🎛 Mandos** para ocultar o mostrar los mandos y dejar la
+  vista despejada.
+- **Giroscopio opcional**: botón **🧭 Giro** (o el del menú). Pide permiso en iOS, usa la
+  postura del dispositivo como neutro, tiene zona muerta del 6 %, escala ±32° de cabeceo
+  y ±30° de alabeo, se adapta a vertical/horizontal, y ofrece un panel con indicadores de
+  los dos ejes, **Centrar** y **Apagar**.
+
+### Escritorio: compensador en la misma línea
+- Los botones **Morro ↓** y **Morro ↑** (compensador) van en la **misma fila** que tren,
+  flaps, aerofrenos, frenos y luces en todas las resoluciones de escritorio
+  (comprobado en 1280×720, 1024×576 y 900×600), porque los docks ya no se parten en dos
+  líneas.
+- En pantallas híbridas con táctil, el joystick flota sobre el acelerador en vez de
+  restar ancho a los mandos, así que la línea tampoco se rompe.
+
 ## Estructura
 
 ```
-index.html            Interfaz, overlays y orden de scripts
-styles.css            Estilos (glassmorphism, viñeta, carga)
+index.html            Interfaz de escritorio, overlays y orden de scripts
+styles.css            Estilos de escritorio (glassmorphism, viñeta, carga)
+mobile.html           Interfaz móvil (táctil + giroscopio)
+css/mobile.css        Estilos de la interfaz móvil
+js/mobile_input.js    Entrada táctil, giroscopio y botones de la versión móvil
 js/textures.js        TexLib: manifiesto, carga asíncrona, sRGB/lineal, anisotropía
 js/data.js            Aeronaves, mapas, misiones y guía
 js/detail.js          Texturas procedurales de respaldo, geometría suavizada

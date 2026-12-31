@@ -116,6 +116,10 @@ function resetFlightState(mission, mapDef, acDef) {
   state.pitchVel = 0;
   state.rollVel = 0;
   state.yawVel = 0;
+  state.controls.tiltPitch = 0;
+  state.controls.tiltRoll = 0;
+  state.controls.joyPitch = 0;
+  state.controls.joyRoll = 0;
   state.controls.smoothPitch = 0;
   state.controls.smoothRoll = 0;
   state.controls.smoothYaw = 0;
@@ -136,8 +140,8 @@ function stepPhysics(dt, mapDef, acDef) {
   const destAp = getAirportById(mapDef, state.destId);
 
   // Manual inputs
-  let cmdPitch = clamp(state.controls.pitch + state.controls.joyPitch, -1, 1);
-  let cmdRoll = clamp(state.controls.roll + state.controls.joyRoll, -1, 1);
+  let cmdPitch = clamp(state.controls.pitch + state.controls.joyPitch + (state.controls.tiltPitch || 0), -1, 1);
+  let cmdRoll = clamp(state.controls.roll + state.controls.joyRoll + (state.controls.tiltRoll || 0), -1, 1);
   let cmdYaw = clamp(state.controls.yaw, -1, 1);
 
   // Manual override disconnects AP
