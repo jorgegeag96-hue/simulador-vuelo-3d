@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Simulador de Vuelo 3D v2 — Aeronaves, Mapas y Cabina Pro</title>
+<title>Simulador de Vuelo 3D v2.1 — Aeronaves, Mapas y Cabina Pro</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -30,6 +30,9 @@
   </div>
   <div class="top-group">
     <button class="icon-btn" id="btn-cam" title="Cambiar cámara (C)">🎥 <span id="cam-label">Persecución</span></button>
+    <button class="icon-btn" id="btn-pfd" title="Mostrar/ocultar PFD Airbus (I)">🧭 PFD</button>
+    <button class="icon-btn" id="btn-radar-mode" title="Alternar Radar Track-Up / North-Up (T)">◎ <span id="radar-mode-lbl">TRK</span></button>
+    <button class="icon-btn" id="btn-radar-rng" title="Cambiar rango de radar (U)"><span id="radar-rng-lbl">20k</span></button>
     <button class="icon-btn" id="btn-guide" title="Guía / Cabina (H)">📘 Guía</button>
     <button class="icon-btn" id="btn-audio" title="Sonido (M)">🔊</button>
     <button class="icon-btn" id="btn-pause" title="Pausa (P)">⏸</button>
@@ -55,12 +58,13 @@
       </div>
       <div class="thr-btn-row">
         <button class="mini-btn" id="btn-rev" title="Reversa (R)">REV</button>
-        <button class="mini-btn ab-btn" id="btn-ab" title="Postquemador (K)">AB</button>
+        <button class="mini-btn ab-btn" id="btn-ab" title="Postquemador (Shift / K)">AB</button>
       </div>
     </div>
   </div>
 
   <div class="center-docks">
+    <!-- Autopilot Strip -->
     <div class="ap-dock glass">
       <span class="dock-tag">AP</span>
       <button class="sys-btn ap-btn" id="btn-ap" title="Piloto Automático Maestro (Z)"><span class="dot" id="dot-ap"></span>MASTER</button>
@@ -69,10 +73,11 @@
       <button class="sys-btn ap-btn" id="btn-ap-spd" title="Auto-Throttle / Velocidad (X)"><span class="dot" id="dot-ap-spd"></span>SPD <span id="ap-spd-val">220</span></button>
     </div>
 
+    <!-- Systems Dock -->
     <div class="sys-dock glass">
       <button class="sys-btn on" id="btn-gear" title="Tren de aterrizaje (G)"><span class="dot green" id="dot-gear"></span>TREN</button>
       <button class="sys-btn" id="btn-flaps" title="Flaps (F)">FLAPS <span id="flaps-val">0°</span></button>
-      <button class="sys-btn" id="btn-spoilers" title="Aerofreno / Spoilers"><span class="dot" id="dot-spoilers"></span>AIRBRK</button>
+      <button class="sys-btn" id="btn-spoilers" title="Aerofreno / Spoilers (S / E)"><span class="dot" id="dot-spoilers"></span>AIRBRK</button>
       <button class="sys-btn" id="btn-brake" title="Frenos de rueda (B / Espacio)">FRENOS</button>
       <button class="sys-btn on" id="btn-lights" title="Luces (L)"><span class="dot green" id="dot-lights"></span>LUCES</button>
       <button class="sys-btn trim-btn" id="btn-trim-dn" title="Trim morro abajo ([)">TRM−</button>
@@ -94,7 +99,7 @@
     <div class="menu-header">
       <div>
         <div class="badge-row">
-          <span class="badge cyan">v2.0</span>
+          <span class="badge cyan">v2.1</span>
           <span class="badge emerald">4 Aeronaves</span>
           <span class="badge amber">3 Mapas Grandes</span>
         </div>
@@ -120,8 +125,12 @@
       <div class="sec-header-row">
         <label class="sec-label">3. Misión / Ruta</label>
         <div class="route-selects" id="free-flight-selectors">
-          <label>Origen: <select id="sel-origin"></select></label>
-          <label>Destino: <select id="sel-dest"></select></label>
+          <label>Origen:
+            <select id="sel-origin"></select>
+          </label>
+          <label>Destino:
+            <select id="sel-dest"></select>
+          </label>
         </div>
       </div>
       <div class="mission-grid" id="mission-list"></div>
