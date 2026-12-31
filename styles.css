@@ -506,3 +506,9 @@ kbd {
 @media (pointer: coarse) {
   .hide-desktop { display: block; }
 }
+
+/* Controles en español */
+.ap-dock,.sys-dock{flex-wrap:wrap;justify-content:center;gap:6px}
+.sys-btn,.mini-btn{min-height:34px}
+[data-key]::after{content:attr(data-key);margin-left:6px;padding:0 5px;border:1px solid currentColor;border-radius:4px;font-size:10px;opacity:.65}
+@media (pointer:coarse){[data-key]::after{display:none}}
