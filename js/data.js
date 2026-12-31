@@ -208,6 +208,57 @@ const AIRCRAFT_DEFS = [
       nose: { x: 10.6, y: 0.15, z: 0, fov: 72 },
       tail: { x: -16.5, y: 4.4, z: 0, fov: 62 }
     }
+  },
+  {
+    id: 'classic_v1',
+    name: 'Jet Clásico v1 (EC-GML)',
+    category: 'civ',
+    tag: 'Clásico v1 / Jet',
+    desc: 'El modelo original v1 con fuselaje perfilado, alas con diedro y winglets naranjas, turbinas con álabes animados y cola extruida azul marino.',
+    cockpitType: 'glass',
+    audioType: 'airliner',
+    engLabel: 'N1',
+    maxSpeedKts: 485,
+    cruiseKts: 330,
+    stallKts: 110,
+    vneKts: 515,
+    mass: 62000,
+    thrustN: 345000,
+    abMultiplier: 1.0,
+    hasAB: false,
+    hasRev: true,
+    hasRetractGear: true,
+    maxG: 2.6,
+    minG: -1.0,
+    rollRate: 0.38,
+    pitchRate: 0.24,
+    yawRate: 0.18,
+    inputExpo: 1.65,
+    rampIn: 3.1,
+    rampReturn: 3.8,
+    angDamp: 3.5,
+    wingArea: 124.0,
+    dragBase: 0.023,
+    gearDrag: 0.034,
+    spoilerDrag: 0.115,
+    fuelBurn: 0.0031,
+    groundHeight: 3.05,
+    brakeDecel: 9.8,
+    flaps: [
+      { label: '0°', deg: 0, cl: 0.0, cd: 0.0, stallKts: 110 },
+      { label: '10°', deg: 10, cl: 0.26, cd: 0.018, stallKts: 104 },
+      { label: '20°', deg: 20, cl: 0.48, cd: 0.038, stallKts: 99 },
+      { label: '30°', deg: 30, cl: 0.68, cd: 0.062, stallKts: 95 },
+      { label: 'FULL', deg: 40, cl: 0.88, cd: 0.095, stallKts: 91 }
+    ],
+    stats: { speed: 62, agility: 52, climb: 60, range: 94 },
+    livery: { primary: 0xf4f7fb, accent: 0xf97316, belly: 0x334155, glass: 0x0b1f30 },
+    cams: {
+      cockpit: { x: 12.8, y: 1.45, z: 0, fov: 64 },
+      wing: { x: -1.6, y: 1.8, z: 12.2, lookX: 4, lookY: 0, lookZ: 0, fov: 58 },
+      nose: { x: 16.8, y: 0.45, z: 0, fov: 68 },
+      tail: { x: -25.0, y: 8.6, z: 0, fov: 60 }
+    }
   }
 ];
 
@@ -442,7 +493,8 @@ const GUIDE_CONTENT = {
     { title: 'Cessna 172 Skyhawk (Civil)', text: 'Ligero, hélice, cabina clásica con relojes analógicos. Muy fácil de volar, pérdida baja (48 kts), ideal para pistas cortas.' },
     { title: 'A320neo Comercial (Civil)', text: 'Reactor bimotor pesado con cabina glass-cockpit, flaps en 4 posiciones, spoilers y empuje reverso. Velocidad de crucero ~340 kts.' },
     { title: 'F-16C Viper (Militar)', text: 'Caza multirrol ultra ágil con cúpula burbuja, HUD holográfico verde, límite 9G y postquemador. Gran velocidad de alabeo.' },
-    { title: 'F-22 Raptor (Militar)', text: 'Interceptor supersónico bimotor furtivo con empuje vectorial, supercrucero y radar táctico. Alcanza Mach 2+ con postquemador.' }
+    { title: 'F-22 Raptor (Militar)', text: 'Interceptor supersónico bimotor furtivo con empuje vectorial, supercrucero y radar táctico. Alcanza Mach 2+ con postquemador.' },
+    { title: 'Jet Clásico v1 (EC-GML)', text: 'El modelo original de la v1 restaurado al detalle: fuselaje perfilado LatheGeometry, alas con diedro y winglets naranjas, turbinas con 14 álabes giratorios, cola extruida azul marino y tren doble retráctil.' }
   ],
   autopilot: [
     { title: 'AP MASTER (Z)', text: 'Interruptor maestro. Al activarlo, gestiona automáticamente los modos seleccionados (NAV, ALT, SPD).' },
