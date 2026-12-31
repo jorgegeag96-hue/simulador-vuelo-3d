@@ -1,414 +1,529 @@
-function drawHUD() {
-const w = hudCanvas.width;
-const h = hudCanvas.height;
-hudCtx.clearRect(0, 0, w, h);
-if (mode !== 'playing') return;
-const kts = Math.round(state.ias * 1.94384);
-const altFt = Math.max(0, Math.round((state.y - 3.2) * 3.28084));
-const vsFpm = Math.round(state.vs * 196.85);
-const hdgDeg = Math.round((90 - state.yaw * 180 / Math.PI + 3600) % 360);
-const windKts = Math.round(Math.abs(state.windZ) * 1.94384);
-telIas.textContent = `${kts} kt`;
-telAlt.textContent = `${altFt} ft`;
-telVs.textContent = `${vsFpm >= 0 ? '+' : ''}${vsFpm}`;
-telVs.className = 'tel-val ' + (vsFpm < -600 ? 'red' : (vsFpm < -350 ? 'amber' : ''));
-telHdg.textContent = `${String(hdgDeg).padStart(3, '0')}°`;
-telN1.textContent = `${Math.round(state.spool * 100)}%`;
-telG.textContent = `${state.gLoad.toFixed(1)}`;
-telWind.textContent = windKts > 0 ? `${windKts} kt ⇄` : 'Calma';
-if (state.stall && !state.onGround) {
-alertBanner.className = 'stall';
-alertBanner.textContent = '⚠ STALL — BAJA EL MORRO / +N1';
-} else if (state.bankWarn) {
-alertBanner.className = 'warning';
-alertBanner.textContent = '⚠ BANK ANGLE — ALABEO ALTO';
-} else if (!state.gearDown && !state.onGround && altFt < 600 && state.vs < -1) {
-alertBanner.className = 'warning';
-alertBanner.textContent = '⚠ TOO LOW — TREN ARRIBA';
-} else {
-alertBanner.className = '';
-alertBanner.textContent = '';
+'use strict';
+
+let lastTime = 0;
+let toastTimer = null;
+const keys = {};
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
 }
-if (cameraIndex === 1) {
-const cx = w / 2, cy = h / 2;
-hudCtx.save();
-hudCtx.fillStyle = 'rgba(10, 14, 20, 0.88)';
-hudCtx.beginPath();
-hudCtx.moveTo(0, h);
-hudCtx.lineTo(0, h * 0.78);
-hudCtx.quadraticCurveTo(cx, h * 0.69, w, h * 0.78);
-hudCtx.lineTo(w, h);
-hudCtx.closePath();
-hudCtx.fill();
-hudCtx.strokeStyle = 'rgba(12, 18, 26, 0.85)';
-hudCtx.lineWidth = Math.max(12, w * 0.015);
-hudCtx.beginPath();
-hudCtx.moveTo(w * 0.08, 0); hudCtx.lineTo(0, h * 0.78);
-hudCtx.moveTo(w * 0.92, 0); hudCtx.lineTo(w, h * 0.78);
-hudCtx.stroke();
-hudCtx.restore();
-const hudCol = state.stall ? '#f87171' : '#34d399';
-hudCtx.save();
-hudCtx.strokeStyle = hudCol;
-hudCtx.fillStyle = hudCol;
-hudCtx.lineWidth = 2;
-hudCtx.font = 'bold 13px ui-monospace, Menlo, monospace';
-hudCtx.textAlign = 'center';
-hudCtx.save();
-hudCtx.beginPath();
-hudCtx.rect(cx - 175, cy - 145, 350, 290);
-hudCtx.clip();
-hudCtx.translate(cx, cy);
-hudCtx.rotate(-state.roll);
-const pxPerDeg = 7.0;
-const pitchDeg = state.pitch * (180 / Math.PI);
-const offsetY = pitchDeg * pxPerDeg;
-hudCtx.beginPath();
-hudCtx.moveTo(-150, offsetY); hudCtx.lineTo(-34, offsetY);
-hudCtx.moveTo(34, offsetY); hudCtx.lineTo(150, offsetY);
-hudCtx.stroke();
-for (let d = -20; d <= 20; d += 5) {
-if (d === 0) continue;
-const y = offsetY - d * pxPerDeg;
-const half = Math.abs(d) % 10 === 0 ? 54 : 30;
-hudCtx.setLineDash(d < 0 ? [6, 4] : []);
-hudCtx.beginPath();
-hudCtx.moveTo(-half, y); hudCtx.lineTo(-14, y);
-hudCtx.moveTo(14, y); hudCtx.lineTo(half, y);
-hudCtx.stroke();
-hudCtx.setLineDash([]);
-hudCtx.fillText(`${d}`, -half - 16, y + 4);
-hudCtx.fillText(`${d}`, half + 16, y + 4);
+
+function getActiveMission() {
+  return MISSIONS.find(m => m.id === state.missionId) || MISSIONS[0];
 }
-const aoaDeg = state.aoa * (180 / Math.PI);
-const fpmY = aoaDeg * pxPerDeg;
-hudCtx.strokeStyle = '#a7f3d0';
-hudCtx.beginPath();
-hudCtx.arc(0, fpmY, 8, 0, Math.PI * 2);
-hudCtx.moveTo(-18, fpmY); hudCtx.lineTo(-8, fpmY);
-hudCtx.moveTo(8, fpmY); hudCtx.lineTo(18, fpmY);
-hudCtx.moveTo(0, fpmY - 8); hudCtx.lineTo(0, fpmY - 15);
-hudCtx.stroke();
-hudCtx.restore();
-hudCtx.beginPath();
-hudCtx.moveTo(cx - 26, cy); hudCtx.lineTo(cx - 9, cy); hudCtx.lineTo(cx - 9, cy + 7);
-hudCtx.moveTo(cx + 26, cy); hudCtx.lineTo(cx + 9, cy); hudCtx.lineTo(cx + 9, cy + 7);
-hudCtx.stroke();
-hudCtx.strokeRect(cx - 220, cy - 19, 68, 38);
-hudCtx.fillText(`${kts}`, cx - 186, cy + 5);
-hudCtx.fillText('KTS', cx - 186, cy - 28);
-hudCtx.strokeRect(cx + 152, cy - 19, 76, 38);
-hudCtx.fillText(`${altFt}`, cx + 190, cy + 5);
-hudCtx.fillText('FT', cx + 190, cy - 28);
-hudCtx.strokeRect(cx - 34, cy - 176, 68, 26);
-hudCtx.fillText(`${String(hdgDeg).padStart(3, '0')}°`, cx, cy - 158);
-hudCtx.font = 'bold 11px ui-monospace, Menlo, monospace';
-hudCtx.fillStyle = '#bae6fd';
-hudCtx.fillText(
-`N1 ${Math.round(state.spool * 100)}%   FLAP ${FLAP_STAGES[state.flapsIdx].label}   GEAR ${state.gearDown ? 'DN' : 'UP'}   TRIM ${(state.pitchTrim * 180 / Math.PI).toFixed(1)}°`,
-cx,
-cy + 162
-);
-if (state.x < RUNWAY.aimingX && state.x > -10000) {
-const gsErr = getGlideSlopeAngleDeg() - 3.0;
-const locErr = state.z / Math.max(400, RUNWAY.aimingX - state.x) * 40;
-const gsY = cy + Math.max(-72, Math.min(72, gsErr * 36));
-hudCtx.strokeStyle = '#38bdf8';
-hudCtx.beginPath(); hudCtx.moveTo(cx + 126, cy - 72); hudCtx.lineTo(cx + 126, cy + 72); hudCtx.stroke();
-hudCtx.fillStyle = '#fbbf24';
-hudCtx.beginPath(); hudCtx.arc(cx + 126, gsY, 5, 0, Math.PI * 2); hudCtx.fill();
-const locX = cx - Math.max(-82, Math.min(82, locErr * 30));
-hudCtx.strokeStyle = '#38bdf8';
-hudCtx.beginPath(); hudCtx.moveTo(cx - 82, cy + 126); hudCtx.lineTo(cx + 82, cy + 126); hudCtx.stroke();
-hudCtx.fillStyle = '#fbbf24';
-hudCtx.beginPath(); hudCtx.arc(locX, cy + 126, 5, 0, Math.PI * 2); hudCtx.fill();
+
+function renderAircraftCards() {
+  const wrap = document.getElementById('aircraft-list');
+  wrap.innerHTML = '';
+  for (const ac of AIRCRAFT_DEFS) {
+    const btn = document.createElement('button');
+    btn.className = 'select-card' + (state.acId === ac.id ? ' active' : '');
+    btn.innerHTML = `
+      <div class="sc-top">
+        <span class="sc-title">${ac.name}</span>
+        <span class="sc-tag ${ac.category}">${ac.tag}</span>
+      </div>
+      <div class="sc-desc">${ac.desc}</div>
+      <div class="stat-bars">
+        <span>VEL</span><div class="bar-bg"><div class="bar-fill" style="width:${ac.stats.speed}%"></div></div>
+        <span>AGI</span><div class="bar-bg"><div class="bar-fill" style="width:${ac.stats.agility}%"></div></div>
+        <span>ASC</span><div class="bar-bg"><div class="bar-fill" style="width:${ac.stats.climb}%"></div></div>
+      </div>`;
+    btn.onclick = () => {
+      AudioSys.init();
+      AudioSys.click();
+      state.acId = ac.id;
+      AudioSys.setAircraftType(ac.audioType);
+      buildAircraftModel(ac);
+      renderAircraftCards();
+      syncThrottleUi(ac);
+    };
+    wrap.appendChild(btn);
+  }
 }
-hudCtx.restore();
-} else if (!state.onGround && state.x < RUNWAY.aimingX && state.x > -9500) {
-const distNm = ((RUNWAY.thresholdX - state.x) / 1852).toFixed(1);
-const gsDeg = getGlideSlopeAngleDeg();
-hudCtx.save();
-hudCtx.font = 'bold 12px ui-monospace, Menlo, monospace';
-hudCtx.textAlign = 'center';
-hudCtx.fillStyle = 'rgba(8, 15, 26, 0.68)';
-const bx = w / 2 - 116, by = 66;
-if (hudCtx.roundRect) {
-hudCtx.beginPath(); hudCtx.roundRect(bx, by, 232, 26, 8); hudCtx.fill();
-} else {
-hudCtx.fillRect(bx, by, 232, 26);
+
+function renderMapCards() {
+  const wrap = document.getElementById('map-list');
+  wrap.innerHTML = '';
+  for (const m of MAP_DEFS) {
+    const btn = document.createElement('button');
+    btn.className = 'select-card' + (state.mapId === m.id ? ' active' : '');
+    btn.innerHTML = `
+      <div class="sc-top">
+        <span class="sc-title">${m.name}</span>
+        <span class="sc-tag">${m.tag}</span>
+      </div>
+      <div class="sc-desc">${m.desc}</div>`;
+    btn.onclick = () => {
+      AudioSys.init();
+      AudioSys.click();
+      state.mapId = m.id;
+      state.originId = m.airports[0].id;
+      state.destId = m.airports[1].id;
+      const validM = MISSIONS.find(mi => mi.mapId === m.id) || MISSIONS[0];
+      state.missionId = validM.id;
+      if (validM.originId) state.originId = validM.originId;
+      if (validM.destId) state.destId = validM.destId;
+      buildWorld(m);
+      populateAirportSelects();
+      renderMapCards();
+      renderMissionCards();
+    };
+    wrap.appendChild(btn);
+  }
 }
-hudCtx.fillStyle = Math.abs(gsDeg - 3.0) < 0.45 ? '#34d399' : '#fbbf24';
-hudCtx.fillText(`ILS 09 · ${distNm} NM · GS ${gsDeg.toFixed(1)}°`, w / 2, by + 17);
-hudCtx.restore();
+
+function populateAirportSelects() {
+  const mapDef = getMapById(state.mapId);
+  const selO = document.getElementById('sel-origin');
+  const selD = document.getElementById('sel-dest');
+  selO.innerHTML = '';
+  selD.innerHTML = '';
+  for (const ap of mapDef.airports) {
+    const label = `${ap.id} — ${ap.name} (${ap.type === 'military' ? 'MIL' : 'CIV'})`;
+    const o1 = new Option(label, ap.id, false, ap.id === state.originId);
+    const o2 = new Option(label, ap.id, false, ap.id === state.destId);
+    selO.add(o1);
+    selD.add(o2);
+  }
+  selO.onchange = () => { state.originId = selO.value; };
+  selD.onchange = () => { state.destId = selD.value; };
 }
+
+function renderMissionCards() {
+  const wrap = document.getElementById('mission-list');
+  wrap.innerHTML = '';
+  const list = MISSIONS.filter(m => m.mapId === 'any' || m.mapId === state.mapId);
+  for (const mi of list) {
+    const btn = document.createElement('button');
+    btn.className = 'select-card' + (state.missionId === mi.id ? ' active' : '');
+    btn.innerHTML = `
+      <div class="sc-top">
+        <span class="sc-title">${mi.name}</span>
+        <span class="sc-tag">${mi.tag}</span>
+      </div>
+      <div class="sc-desc">${mi.desc}</div>`;
+    btn.onclick = () => {
+      AudioSys.init();
+      AudioSys.click();
+      state.missionId = mi.id;
+      if (mi.originId) state.originId = mi.originId;
+      if (mi.destId) state.destId = mi.destId;
+      populateAirportSelects();
+      renderMissionCards();
+    };
+    wrap.appendChild(btn);
+  }
 }
-function updateThrottleUI() {
-if (state.rev) {
-thrVal.textContent = 'REV';
-thrVal.classList.add('rev');
-thrKnob.style.bottom = '10%';
-} else {
-thrVal.textContent = `${Math.round(state.throttle * 100)}%`;
-thrVal.classList.remove('rev');
-thrKnob.style.bottom = `${20 + state.throttle * 80}%`;
+
+function renderGuideTab(tabKey) {
+  const body = document.getElementById('guide-body');
+  const items = GUIDE_CONTENT[tabKey] || GUIDE_CONTENT.instruments;
+  body.innerHTML = `<div class="guide-grid">${items.map(it =>
+    `<div class="guide-item"><h4>${it.title}</h4><p>${it.text}</p></div>`
+  ).join('')}</div>`;
+  document.querySelectorAll('#guide-tabs .tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tabKey);
+  });
 }
-btnRev.classList.toggle('amber', state.rev);
+
+function openGuide() {
+  AudioSys.init();
+  AudioSys.click();
+  document.getElementById('guide-overlay').classList.remove('hidden');
+  renderGuideTab('instruments');
 }
-function updateTrimUI() {
-trimVal.textContent = `${(state.pitchTrim * 180 / Math.PI).toFixed(1)}°`;
+
+function closeGuide() {
+  document.getElementById('guide-overlay').classList.add('hidden');
 }
-function updateControlsUI() {
-updateThrottleUI();
-updateTrimUI();
-btnGear.classList.toggle('on', state.gearDown);
-dotGear.className = 'dot ' + (state.gearDown ? 'green' : 'amber');
-flapsVal.textContent = FLAP_STAGES[state.flapsIdx].label;
-btnSpoilers.classList.toggle('amber', state.spoilers);
-dotSpoilers.className = 'dot ' + (state.spoilers ? 'amber' : '');
-btnBrake.classList.toggle('brake-active', state.brakes);
-camLabel.textContent = CAMERAS[cameraIndex];
+
+function startMission() {
+  AudioSys.init();
+  const mapDef = getMapById(state.mapId);
+  const acDef = getAircraftById(state.acId);
+  const mission = getActiveMission();
+  if (mission.id !== 'free') {
+    if (mission.originId) state.originId = mission.originId;
+    if (mission.destId) state.destId = mission.destId;
+  }
+  buildWorld(mapDef);
+  buildAircraftModel(acDef);
+  AudioSys.setAircraftType(acDef.audioType);
+  resetFlightState(mission, mapDef, acDef);
+  state.mode = 'playing';
+  document.getElementById('menu-overlay').classList.add('hidden');
+  document.getElementById('pause-overlay').classList.add('hidden');
+  document.getElementById('debrief-overlay').classList.add('hidden');
+  syncThrottleUi(acDef);
+  syncSystemButtons(acDef);
+  const dest = getAirportById(mapDef, state.destId);
+  showToast(`Rumbo a ${dest.id} (${dest.name})`);
 }
-window.addEventListener('keydown', (e) => {
-if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-keys[e.code] = true;
-if (mode === 'playing') {
-if (e.code === 'KeyF') {
-state.flapsIdx = (state.flapsIdx + 1) % FLAP_STAGES.length;
-AudioSys.playFlapMotor();
-updateControlsUI();
-showToast(`Flaps: ${FLAP_STAGES[state.flapsIdx].label}`, 1200);
-} else if (e.code === 'KeyG') {
-state.gearDown = !state.gearDown;
-AudioSys.playGearClunk(state.gearDown);
-updateControlsUI();
-showToast(state.gearDown ? 'Tren extendido' : 'Tren retraído', 1400);
-} else if (e.code === 'KeyB') {
-state.spoilers = !state.spoilers;
-updateControlsUI();
-showToast(state.spoilers ? 'Aerofrenos desplegados' : 'Aerofrenos retraídos', 1200);
-} else if (e.code === 'KeyR') {
-state.rev = !state.rev;
-updateControlsUI();
-showToast(state.rev ? 'Reversa armada' : 'Reversa desactivada', 1200);
-} else if (e.code === 'KeyC') {
-cameraIndex = (cameraIndex + 1) % CAMERAS.length;
-updateControlsUI();
-} else if (e.code === 'KeyP') {
-togglePause();
+
+function showDebrief(res) {
+  state.mode = 'debrief';
+  document.getElementById('debrief-grade').textContent = res.grade;
+  document.getElementById('debrief-grade').style.color = res.success ? '#34d399' : '#f87171';
+  document.getElementById('debrief-grade').style.borderColor = res.success ? '#34d399' : '#f87171';
+  document.getElementById('debrief-title').textContent = res.title;
+  document.getElementById('debrief-sub').textContent = res.sub;
+  document.getElementById('debrief-stats').innerHTML = `
+    <div class="dstat"><span>Tiempo</span><strong>${Math.round(state.missionTime)} s</strong></div>
+    <div class="dstat"><span>Vel. Máx</span><strong>${state.maxSpeedReached} kt</strong></div>
+    <div class="dstat"><span>Alt. Máx</span><strong>${state.maxAltReached} ft</strong></div>
+    <div class="dstat"><span>Combustible</span><strong>${Math.round(state.fuel)}%</strong></div>
+  `;
+  document.getElementById('debrief-overlay').classList.remove('hidden');
 }
-} else if (mode === 'paused' && e.code === 'KeyP') {
-togglePause();
+
+function syncThrottleUi(acDef) {
+  document.getElementById('thr-lbl').textContent = acDef.engLabel + ' / EMP';
+  document.getElementById('btn-rev').style.display = acDef.hasRev ? 'inline-block' : 'none';
+  document.getElementById('throttle-rev-line').style.display = acDef.hasRev ? 'block' : 'none';
+  document.getElementById('throttle-rev-tag').style.display = acDef.hasRev ? 'block' : 'none';
+  document.getElementById('btn-ab').style.display = acDef.hasAB ? 'inline-block' : 'none';
+  document.getElementById('throttle-ab-zone').style.display = acDef.hasAB ? 'block' : 'none';
 }
-});
-window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-document.querySelectorAll('.mission-card').forEach((card) => {
-card.addEventListener('click', () => {
-AudioSys.init();
-loadMission(card.getAttribute('data-mission'));
-});
-});
-document.getElementById('btn-cam').addEventListener('click', () => {
-cameraIndex = (cameraIndex + 1) % CAMERAS.length;
-updateControlsUI();
-});
-btnAudio.addEventListener('click', () => AudioSys.toggleMute());
-btnMenuAudio.addEventListener('click', () => AudioSys.toggleMute());
+
+function syncSystemButtons(acDef) {
+  const gBtn = document.getElementById('btn-gear');
+  gBtn.classList.toggle('on', state.gearDown);
+  document.getElementById('dot-gear').className = 'dot ' + (state.gearDown ? 'green' : '');
+
+  const fl = acDef.flaps[state.flapsIdx] || acDef.flaps[0];
+  document.getElementById('flaps-val').textContent = fl.label;
+  document.getElementById('btn-flaps').classList.toggle('on', state.flapsIdx > 0);
+
+  document.getElementById('btn-spoilers').classList.toggle('warn-on', state.spoilers);
+  document.getElementById('dot-spoilers').className = 'dot ' + (state.spoilers ? 'amber' : '');
+  document.getElementById('btn-brake').classList.toggle('warn-on', state.braking);
+  document.getElementById('btn-lights').classList.toggle('on', state.lightsOn);
+  document.getElementById('dot-lights').className = 'dot ' + (state.lightsOn ? 'green' : '');
+
+  document.getElementById('btn-rev').classList.toggle('on', state.revActive);
+  document.getElementById('btn-ab').classList.toggle('on', state.abActive);
+
+  document.getElementById('btn-ap').classList.toggle('on', state.ap.master);
+  document.getElementById('dot-ap').className = 'dot ' + (state.ap.master ? 'cyan' : '');
+  document.getElementById('btn-ap-nav').classList.toggle('on', state.ap.nav);
+  document.getElementById('dot-ap-nav').className = 'dot ' + (state.ap.nav ? 'cyan' : '');
+  document.getElementById('btn-ap-alt').classList.toggle('on', state.ap.alt);
+  document.getElementById('dot-ap-alt').className = 'dot ' + (state.ap.alt ? 'cyan' : '');
+  document.getElementById('btn-ap-spd').classList.toggle('on', state.ap.spd);
+  document.getElementById('dot-ap-spd').className = 'dot ' + (state.ap.spd ? 'cyan' : '');
+  document.getElementById('ap-alt-val').textContent = Math.round(state.ap.targetAltFt);
+  document.getElementById('ap-spd-val').textContent = Math.round(state.ap.targetSpdKts);
+}
+
+function updateTelemetryDom(mapDef, acDef) {
+  document.getElementById('tel-ias').textContent = Math.round(state.ias);
+  document.getElementById('tel-alt').textContent = Math.round(state.altFt);
+  const vs = Math.round(state.vsFpm);
+  document.getElementById('tel-vs').textContent = (vs >= 0 ? '+' : '') + vs;
+  document.getElementById('tel-hdg').textContent = String(Math.round(state.hdgDeg)).padStart(3, '0') + '°';
+  document.getElementById('tel-eng-lbl').textContent = acDef.engLabel;
+  document.getElementById('tel-n1').textContent = Math.round(state.n1) + '%';
+  document.getElementById('tel-g').textContent = state.gLoad.toFixed(1);
+  document.getElementById('tel-fuel').textContent = Math.round(state.fuel) + '%';
+  document.getElementById('tel-wind').textContent = Math.round(Math.hypot(state.windX, state.windZ) * MS_TO_KTS) + ' kt';
+  const dest = getAirportById(mapDef, state.destId);
+  const distKm = getDistanceM(state.x, state.z, dest.x, dest.z) / 1000;
+  document.getElementById('tel-dest').textContent = `${dest.id} ${distKm.toFixed(0)}k`;
+
+  const pct = state.abActive && acDef.hasAB ? 100 : Math.round(state.throttle * 100);
+  document.getElementById('thr-val').textContent = state.abActive ? 'AB!' : state.revActive ? 'REV' : pct + '%';
+  document.getElementById('throttle-knob').style.bottom = (18 + clamp(state.throttle, 0, 1) * 76) + '%';
+  document.getElementById('cam-label').textContent = CAMERAS[state.cameraIndex];
+
+  const banner = document.getElementById('alert-banner');
+  let alertTxt = '';
+  let isWarn = false;
+  if (state.stallWarn) alertTxt = '⚠ PÉRDIDA — STALL';
+  else if (state.gpwsWarn) alertTxt = '⚠ GPWS: ' + state.gpwsWarn;
+  else if (state.overspeedWarn) alertTxt = '⚠ EXCESO DE VELOCIDAD';
+  else if (state.gearWarn) { alertTxt = '⚠ TREN DE ATERRIZAJE'; isWarn = true; }
+  banner.textContent = alertTxt;
+  banner.classList.toggle('show', !!alertTxt);
+  banner.classList.toggle('warn', isWarn);
+}
+
+function toggleCamera() {
+  AudioSys.init();
+  AudioSys.click();
+  state.cameraIndex = (state.cameraIndex + 1) % CAMERAS.length;
+  showToast('Cámara: ' + CAMERAS[state.cameraIndex]);
+}
+
 function togglePause() {
-if (mode === 'playing') {
-mode = 'paused';
-pauseOverlay.classList.add('active');
-} else if (mode === 'paused') {
-mode = 'playing';
-pauseOverlay.classList.remove('active');
-lastTime = performance.now();
+  if (state.mode === 'playing') {
+    state.mode = 'paused';
+    const mapDef = getMapById(state.mapId);
+    const acDef = getAircraftById(state.acId);
+    document.getElementById('pause-info').textContent = `${acDef.name} · ${mapDef.name} · ALT ${Math.round(state.altFt)} ft`;
+    document.getElementById('pause-overlay').classList.remove('hidden');
+  } else if (state.mode === 'paused') {
+    state.mode = 'playing';
+    document.getElementById('pause-overlay').classList.add('hidden');
+  }
 }
+
+function bindEvents() {
+  document.getElementById('btn-start').onclick = startMission;
+  document.getElementById('btn-cam').onclick = toggleCamera;
+  document.getElementById('btn-guide').onclick = openGuide;
+  document.getElementById('btn-menu-guide').onclick = openGuide;
+  document.getElementById('btn-pause-guide').onclick = openGuide;
+  document.getElementById('btn-guide-close').onclick = closeGuide;
+  document.getElementById('btn-pause').onclick = togglePause;
+  document.getElementById('btn-resume').onclick = togglePause;
+  document.getElementById('btn-restart').onclick = startMission;
+  document.getElementById('btn-pause-restart').onclick = startMission;
+  document.getElementById('btn-debrief-retry').onclick = startMission;
+
+  document.getElementById('btn-debrief-next').onclick = () => {
+    const mapMissions = MISSIONS.filter(m => m.mapId === state.mapId);
+    const idx = mapMissions.findIndex(m => m.id === state.missionId);
+    const next = mapMissions[(idx + 1) % mapMissions.length] || MISSIONS[0];
+    state.missionId = next.id;
+    startMission();
+  };
+
+  const goMenu = () => {
+    state.mode = 'menu';
+    document.getElementById('pause-overlay').classList.add('hidden');
+    document.getElementById('debrief-overlay').classList.add('hidden');
+    document.getElementById('menu-overlay').classList.remove('hidden');
+  };
+  document.getElementById('btn-menu').onclick = goMenu;
+  document.getElementById('btn-pause-menu').onclick = goMenu;
+  document.getElementById('btn-debrief-menu').onclick = goMenu;
+
+  document.getElementById('btn-audio').onclick = () => {
+    AudioSys.init();
+    AudioSys.setEnabled(!AudioSys.enabled);
+    document.getElementById('btn-audio').textContent = AudioSys.enabled ? '🔊' : '🔇';
+  };
+
+  document.getElementById('btn-gear').onclick = () => {
+    const ac = getAircraftById(state.acId);
+    if (!ac.hasRetractGear) return showToast('Tren fijo en esta aeronave');
+    AudioSys.init(); AudioSys.playGear();
+    state.gearDown = !state.gearDown;
+    syncSystemButtons(ac);
+  };
+  document.getElementById('btn-flaps').onclick = () => {
+    const ac = getAircraftById(state.acId);
+    AudioSys.init(); AudioSys.playFlaps();
+    state.flapsIdx = (state.flapsIdx + 1) % ac.flaps.length;
+    syncSystemButtons(ac);
+  };
+  document.getElementById('btn-spoilers').onclick = () => {
+    AudioSys.init(); AudioSys.click();
+    state.spoilers = !state.spoilers;
+    syncSystemButtons(getAircraftById(state.acId));
+  };
+  document.getElementById('btn-brake').onclick = () => {
+    state.braking = !state.braking;
+    syncSystemButtons(getAircraftById(state.acId));
+  };
+  document.getElementById('btn-lights').onclick = () => {
+    AudioSys.init(); AudioSys.click();
+    state.lightsOn = !state.lightsOn;
+    syncSystemButtons(getAircraftById(state.acId));
+  };
+  document.getElementById('btn-rev').onclick = () => {
+    const ac = getAircraftById(state.acId);
+    if (!ac.hasRev) return;
+    AudioSys.init(); AudioSys.click();
+    state.revActive = !state.revActive;
+    syncSystemButtons(ac);
+  };
+  document.getElementById('btn-ab').onclick = () => {
+    const ac = getAircraftById(state.acId);
+    if (!ac.hasAB) return;
+    AudioSys.init(); AudioSys.click();
+    state.abActive = !state.abActive;
+    if (state.abActive) state.throttle = 1.0;
+    syncSystemButtons(ac);
+  };
+  document.getElementById('btn-trim-dn').onclick = () => {
+    state.trimDeg = clamp(state.trimDeg - 1, -10, 10);
+    showToast(`Trim ${state.trimDeg.toFixed(1)}°`);
+  };
+  document.getElementById('btn-trim-up').onclick = () => {
+    state.trimDeg = clamp(state.trimDeg + 1, -10, 10);
+    showToast(`Trim ${state.trimDeg.toFixed(1)}°`);
+  };
+
+  document.getElementById('btn-ap').onclick = () => {
+    AudioSys.init(); AudioSys.click();
+    state.ap.master = !state.ap.master;
+    if (state.ap.master) {
+      state.ap.targetAltFt = Math.max(500, Math.round(state.altFt / 100) * 100);
+      state.ap.targetSpdKts = Math.round(state.ias);
+      if (!state.ap.nav && !state.ap.alt && !state.ap.spd) {
+        state.ap.nav = true; state.ap.alt = true; state.ap.spd = true;
+      }
+      showToast('AP MASTER ACTIVO');
+    } else {
+      AudioSys.playApDisconnect();
+    }
+    syncSystemButtons(getAircraftById(state.acId));
+  };
+  document.getElementById('btn-ap-nav').onclick = () => {
+    state.ap.nav = !state.ap.nav;
+    syncSystemButtons(getAircraftById(state.acId));
+  };
+  document.getElementById('btn-ap-alt').onclick = () => {
+    state.ap.alt = !state.ap.alt;
+    if (state.ap.alt) state.ap.targetAltFt = Math.max(500, Math.round(state.altFt / 100) * 100);
+    syncSystemButtons(getAircraftById(state.acId));
+  };
+  document.getElementById('btn-ap-spd').onclick = () => {
+    state.ap.spd = !state.ap.spd;
+    if (state.ap.spd) state.ap.targetSpdKts = Math.max(70, Math.round(state.ias));
+    syncSystemButtons(getAircraftById(state.acId));
+  };
+
+  document.querySelectorAll('#guide-tabs .tab-btn').forEach(btn => {
+    btn.onclick = () => renderGuideTab(btn.dataset.tab);
+  });
+
+  const track = document.getElementById('throttle-track');
+  let draggingThr = false;
+  const setThrFromEvent = (e) => {
+    const rect = track.getBoundingClientRect();
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    const t = clamp(1 - (cy - rect.top) / rect.height, 0, 1);
+    state.throttle = clamp((t - 0.1) / 0.85, 0, 1);
+    if (state.throttle < 0.92) state.abActive = false;
+  };
+  track.addEventListener('pointerdown', (e) => { draggingThr = true; setThrFromEvent(e); track.setPointerCapture(e.pointerId); });
+  track.addEventListener('pointermove', (e) => { if (draggingThr) setThrFromEvent(e); });
+  track.addEventListener('pointerup', () => { draggingThr = false; });
+
+  const pad = document.getElementById('joy-pad');
+  const knob = document.getElementById('joy-knob');
+  let joyActive = false;
+  const setJoy = (e) => {
+    const rect = pad.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const tx = e.touches ? e.touches[0].clientX : e.clientX;
+    const ty = e.touches ? e.touches[0].clientY : e.clientY;
+    const maxR = 36;
+    const dx = clamp(tx - cx, -maxR, maxR);
+    const dy = clamp(ty - cy, -maxR, maxR);
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    state.controls.joyRoll = dx / maxR;
+    state.controls.joyPitch = dy / maxR;
+  };
+  pad.addEventListener('pointerdown', (e) => { joyActive = true; setJoy(e); pad.setPointerCapture(e.pointerId); });
+  pad.addEventListener('pointermove', (e) => { if (joyActive) setJoy(e); });
+  pad.addEventListener('pointerup', () => {
+    joyActive = false;
+    knob.style.transform = 'translate(0px, 0px)';
+    state.controls.joyRoll = 0;
+    state.controls.joyPitch = 0;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === 'c') toggleCamera();
+    else if (k === 'p') togglePause();
+    else if (k === 'h') {
+      const g = document.getElementById('guide-overlay');
+      if (g.classList.contains('hidden')) openGuide();
+      else closeGuide();
+    } else if (k === 'm') document.getElementById('btn-audio').click();
+    else if (k === 'g') document.getElementById('btn-gear').click();
+    else if (k === 'f') document.getElementById('btn-flaps').click();
+    else if (k === 'r') document.getElementById('btn-rev').click();
+    else if (k === 'k') document.getElementById('btn-ab').click();
+    else if (k === 'l') document.getElementById('btn-lights').click();
+    else if (k === 'z') document.getElementById('btn-ap').click();
+    else if (k === 'n') document.getElementById('btn-ap-nav').click();
+    else if (k === 'v') document.getElementById('btn-ap-alt').click();
+    else if (k === 'x') document.getElementById('btn-ap-spd').click();
+    else if (k === '[') document.getElementById('btn-trim-dn').click();
+    else if (k === ']') document.getElementById('btn-trim-up').click();
+    else if (k === ' ') { state.braking = true; e.preventDefault(); }
+    else if (k === 'b') state.braking = true;
+  });
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = false;
+    if (k === ' ' || k === 'b') state.braking = false;
+  });
 }
-document.getElementById('btn-pause').addEventListener('click', togglePause);
-document.getElementById('btn-resume').addEventListener('click', togglePause);
-document.getElementById('btn-restart').addEventListener('click', () => loadMission(currentMissionId));
-document.getElementById('btn-pause-restart').addEventListener('click', () => loadMission(currentMissionId));
-document.getElementById('btn-res-retry').addEventListener('click', () => loadMission(currentMissionId));
-function goToMenu() {
-mode = 'menu';
-topBar.classList.remove('active');
-flightControls.classList.remove('active');
-pauseOverlay.classList.remove('active');
-resultOverlay.classList.remove('active');
-menuOverlay.classList.add('active');
-alertBanner.className = '';
+
+function pollKeyboard(dt) {
+  let p = 0, r = 0, y = 0;
+  if (keys['s'] || keys['arrowdown']) p += 1;
+  if (keys['w'] || keys['arrowup']) p -= 1;
+  if (keys['d'] || keys['arrowright']) r += 1;
+  if (keys['a'] || keys['arrowleft']) r -= 1;
+  if (keys['e']) y += 1;
+  if (keys['q']) y -= 1;
+  state.controls.pitch = p;
+  state.controls.roll = r;
+  state.controls.yaw = y;
+
+  if (keys['shift']) state.throttle = clamp(state.throttle + dt * 0.65, 0, 1);
+  if (keys['control']) state.throttle = clamp(state.throttle - dt * 0.65, 0, 1);
 }
-document.getElementById('btn-menu').addEventListener('click', goToMenu);
-document.getElementById('btn-pause-menu').addEventListener('click', goToMenu);
-document.getElementById('btn-res-menu').addEventListener('click', goToMenu);
-btnGear.addEventListener('click', () => {
-state.gearDown = !state.gearDown;
-AudioSys.playGearClunk(state.gearDown);
-updateControlsUI();
-});
-btnFlaps.addEventListener('click', () => {
-state.flapsIdx = (state.flapsIdx + 1) % FLAP_STAGES.length;
-AudioSys.playFlapMotor();
-updateControlsUI();
-});
-btnSpoilers.addEventListener('click', () => {
-state.spoilers = !state.spoilers;
-updateControlsUI();
-});
-btnRev.addEventListener('click', () => {
-state.rev = !state.rev;
-updateControlsUI();
-});
-document.getElementById('btn-trim-down').addEventListener('click', () => {
-state.pitchTrim = Math.max(-0.08, state.pitchTrim - 0.01);
-updateTrimUI();
-});
-document.getElementById('btn-trim-up').addEventListener('click', () => {
-state.pitchTrim = Math.min(0.12, state.pitchTrim + 0.01);
-updateTrimUI();
-});
-btnBrake.addEventListener('pointerdown', (e) => {
-e.preventDefault();
-state.brakes = true;
-btnBrake.classList.add('brake-active');
-});
-window.addEventListener('pointerup', () => {
-if (state.brakes) {
-state.brakes = false;
-btnBrake.classList.remove('brake-active');
+
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (!lastTime) lastTime = ts;
+  const dt = Math.min(0.05, Math.max(0.001, (ts - lastTime) / 1000));
+  lastTime = ts;
+
+  const mapDef = getMapById(state.mapId);
+  const acDef = getAircraftById(state.acId);
+  const destAp = getAirportById(mapDef, state.destId);
+
+  if (state.mode === 'playing') {
+    pollKeyboard(dt);
+    stepPhysics(dt, mapDef, acDef);
+    syncSystemButtons(acDef);
+    updateTelemetryDom(mapDef, acDef);
+  }
+  updateAircraftVisuals(dt, acDef);
+  updateEnvironmentVisuals(dt, mapDef, destAp);
+  updateCamera(dt, mapDef, acDef);
+  AudioSys.update(state, acDef);
+  renderer.render(scene, camera);
+  renderHud(mapDef, acDef);
 }
-});
-let thrDragging = false;
-function handleThrottlePointer(clientY) {
-const rect = thrTrack.getBoundingClientRect();
-let ratio = (rect.bottom - clientY) / rect.height;
-ratio = Math.max(0, Math.min(1, ratio));
-if (ratio < 0.2) {
-state.rev = true;
-state.throttle = (0.2 - ratio) / 0.2;
-} else {
-state.rev = false;
-state.throttle = (ratio - 0.2) / 0.8;
+
+function initApp() {
+  endMissionCallback = showDebrief;
+  initThree();
+  initHud();
+  initCameraVectors();
+  bindEvents();
+
+  const mapDef = getMapById(state.mapId);
+  const acDef = getAircraftById(state.acId);
+  buildWorld(mapDef);
+  buildAircraftModel(acDef);
+  resetFlightState(getActiveMission(), mapDef, acDef);
+  renderAircraftCards();
+  renderMapCards();
+  populateAirportSelects();
+  renderMissionCards();
+  syncThrottleUi(acDef);
+  requestAnimationFrame(frame);
 }
-updateThrottleUI();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('DOMContentLoaded', initApp);
 }
-thrTrack.addEventListener('pointerdown', (e) => {
-e.preventDefault();
-thrDragging = true;
-thrTrack.setPointerCapture(e.pointerId);
-handleThrottlePointer(e.clientY);
-});
-thrTrack.addEventListener('pointermove', (e) => { if (thrDragging) handleThrottlePointer(e.clientY); });
-thrTrack.addEventListener('pointerup', () => { thrDragging = false; });
-thrTrack.addEventListener('pointercancel', () => { thrDragging = false; });
-let yokeDragging = false;
-function updateYoke(clientX, clientY) {
-const rect = yokePad.getBoundingClientRect();
-const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-const maxR = rect.width * 0.36;
-let dx = clientX - cx, dy = clientY - cy;
-const dist = Math.hypot(dx, dy);
-if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-yokeKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-touchInput.roll = dx / maxR;
-touchInput.pitch = dy / maxR;
-}
-yokePad.addEventListener('pointerdown', (e) => {
-e.preventDefault();
-yokeDragging = true;
-yokePad.setPointerCapture(e.pointerId);
-updateYoke(e.clientX, e.clientY);
-});
-yokePad.addEventListener('pointermove', (e) => { if (yokeDragging) updateYoke(e.clientX, e.clientY); });
-const resetYoke = () => {
-yokeDragging = false;
-touchInput.roll = 0; touchInput.pitch = 0;
-yokeKnob.style.transform = 'translate(-50%, -50%)';
-};
-yokePad.addEventListener('pointerup', resetYoke);
-yokePad.addEventListener('pointercancel', resetYoke);
-function onDeviceOrientation(e) {
-if (e.beta === null || e.gamma === null) return;
-gyro.hasReading = true;
-gyro.beta = e.beta; gyro.gamma = e.gamma;
-if (!gyro.enabled) return;
-let dPitch = (gyro.beta - gyro.beta0) / 28;
-let dRoll = (gyro.gamma - gyro.gamma0) / 30;
-const orient = (screen.orientation && typeof screen.orientation.angle === 'number')
-? screen.orientation.angle
-: (typeof window.orientation === 'number' ? window.orientation : 0);
-if (orient === 90) { const t = dPitch; dPitch = -dRoll; dRoll = t; }
-else if (orient === -90 || orient === 270) { const t = dPitch; dPitch = dRoll; dRoll = -t; }
-gyro.pitch = Math.max(-1, Math.min(1, dPitch));
-gyro.roll = Math.max(-1, Math.min(1, dRoll));
-}
-btnGyro.addEventListener('click', async () => {
-if (gyro.enabled) {
-gyro.enabled = false;
-gyro.pitch = 0; gyro.roll = 0;
-btnGyro.textContent = 'Activar giroscopio';
-btnGyro.classList.remove('active');
-btnGyroCal.style.display = 'none';
-showToast('Giroscopio desactivado.');
-return;
-}
-if (typeof DeviceOrientationEvent === 'undefined') {
-showToast('Giroscopio no compatible en este dispositivo. Usa el mando táctil o teclado.');
-return;
-}
-try {
-if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-const perm = await DeviceOrientationEvent.requestPermission();
-if (perm !== 'granted') { showToast('Permiso de giroscopio denegado.'); return; }
-}
-window.addEventListener('deviceorientation', onDeviceOrientation);
-gyro.enabled = true;
-gyro.beta0 = gyro.hasReading ? gyro.beta : 0;
-gyro.gamma0 = gyro.hasReading ? gyro.gamma : 0;
-btnGyro.textContent = 'Giroscopio ON';
-btnGyro.classList.add('active');
-btnGyroCal.style.display = 'inline-block';
-showToast('Giroscopio activado. Pulsa "Calibrar neutro" para ajustar tu postura.');
-setTimeout(() => {
-if (gyro.enabled && !gyro.hasReading) {
-showToast('No se detectan sensores de inclinación (usa teclado o mando táctil).');
-}
-}, 1500);
-} catch (err) {
-showToast('No se pudo activar el giroscopio en este navegador.');
-}
-});
-btnGyroCal.addEventListener('click', () => {
-gyro.beta0 = gyro.beta; gyro.gamma0 = gyro.gamma;
-showToast('Posición neutra calibrada.');
-});
-function handleResize() {
-const w = window.innerWidth, h = window.innerHeight;
-camera.aspect = w / h;
-camera.updateProjectionMatrix();
-renderer.setSize(w, h);
-hudCanvas.width = w;
-hudCanvas.height = h;
-}
-window.addEventListener('resize', handleResize);
-handleResize();
-function animate(now) {
-requestAnimationFrame(animate);
-if (!lastTime) lastTime = now;
-const dt = Math.min((now - lastTime) / 1000, 0.05);
-lastTime = now;
-simTime += dt;
-if (mode === 'playing') {
-stepPhysics(dt * 0.5);
-stepPhysics(dt * 0.5);
-syncAircraftTransform();
-}
-updateSmoke(dt);
-updateEnvironmentVisuals(dt);
-updateCamera(dt);
-AudioSys.update(dt);
-drawHUD();
-renderer.render(scene, camera);
-}
-syncAircraftTransform();
-updateControlsUI();
-requestAnimationFrame(animate);
