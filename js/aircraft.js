@@ -64,9 +64,11 @@ function buildAircraftModel(acDef) {
   }
   acParts = {
     propeller: null, gearGroup: null, aileronL: null, aileronR: null,
-    elevator: null, rudder: null, flapL: null, flapR: null,
-    spoilerL: null, spoilerR: null, abFlames: [], navLights: [],
-    strobes: [], landingBeam: null
+    elevator: null, elevatorL: null, elevatorR: null, rudder: null,
+    flapL: null, flapR: null, spoilerL: null, spoilerR: null,
+    fanL: null, fanR: null, exhaustL: null, exhaustR: null,
+    wingGroupL: null, wingGroupR: null,
+    abFlames: [], navLights: [], strobes: [], landingBeam: null
   };
 
   const root = new THREE.Group();
@@ -222,6 +224,208 @@ function buildAircraftModel(acDef) {
     addLight(-0.6, 0.05, -5.4, 0xef4444);
     addLight(-0.6, 0.05, 5.4, 0x22c55e);
     addLight(-5.0, 3.6, 0, 0xffffff, true);
+  } else if (acDef.id === 'classic_v1') {
+    // EXACT ORIGINAL v1 MODEL (commit 0a74421e0)
+    const liveryTex = createFuselageLiveryTexture();
+    const fuseMat = new THREE.MeshStandardMaterial({ map: liveryTex, roughness: 0.28, metalness: 0.22 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.30, metalness: 0.20 });
+    const navyMat = new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.34, metalness: 0.26 });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.38 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.65 });
+    const v1GlassMat = new THREE.MeshStandardMaterial({ color: 0x0b1f30, roughness: 0.08, metalness: 0.9 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92 });
+
+    const fusePts = [
+      new THREE.Vector2(0.01, -19.8), // tail tip
+      new THREE.Vector2(0.45, -18.5),
+      new THREE.Vector2(1.25, -14.2),
+      new THREE.Vector2(1.82, -9.8),
+      new THREE.Vector2(1.92, -6.5),
+      new THREE.Vector2(1.92, 9.2),
+      new THREE.Vector2(1.78, 11.4),
+      new THREE.Vector2(1.42, 13.4),
+      new THREE.Vector2(0.88, 15.1),
+      new THREE.Vector2(0.28, 16.0),
+      new THREE.Vector2(0.01, 16.3)   // nose tip
+    ];
+    const fuseGeo = new THREE.LatheGeometry(fusePts, 28);
+    fuseGeo.rotateZ(-Math.PI / 2); // Align lathe Y axis along +X
+    const fuse = new THREE.Mesh(fuseGeo, fuseMat);
+    fuse.position.set(0, 0.2, 0);
+    fuse.castShadow = true;
+    fuse.receiveShadow = true;
+    root.add(fuse);
+
+    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.95, 2.48), v1GlassMat);
+    cockpit.position.set(12.6, 1.05, 0);
+    cockpit.rotation.z = -0.36;
+    root.add(cockpit);
+
+    const fairing = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.5, 4.4), whiteMat);
+    fairing.position.set(0.5, -1.12, 0);
+    root.add(fairing);
+
+    for (const side of [-1, 1]) {
+      const wg = new THREE.Group();
+      wg.position.set(1.2, -0.52, side * 1.9);
+      wg.rotation.x = side * 0.068; // dihedral
+      root.add(wg);
+      if (side === -1) acParts.wingGroupL = wg; else acParts.wingGroupR = wg;
+
+      const wingIn = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.44, 7.6), whiteMat);
+      wingIn.position.set(-1.6, 0, side * 3.8);
+      wingIn.rotation.y = side * 0.32;
+      wingIn.castShadow = true;
+      wg.add(wingIn);
+
+      const wingOut = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.30, 8.8), whiteMat);
+      wingOut.position.set(-3.7, 0.1, side * 11.4);
+      wingOut.rotation.y = side * 0.38;
+      wingOut.castShadow = true;
+      wg.add(wingOut);
+
+      const winglet = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.65, 0.22), orangeMat);
+      winglet.position.set(-5.7, 1.35, side * 15.6);
+      winglet.rotation.z = 0.26;
+      winglet.rotation.x = side * -0.18;
+      wg.add(winglet);
+
+      const nav = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 8, 8),
+        new THREE.MeshBasicMaterial({ color: side === -1 ? 0xff2222 : 0x00ff66 })
+      );
+      nav.position.set(-5.0, 0.1, side * 15.7);
+      wg.add(nav);
+      acParts.navLights.push(nav);
+
+      const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      strobe.position.set(-5.6, 0.1, side * 15.75);
+      wg.add(strobe);
+      acParts.strobes.push(strobe);
+
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.22, 6.4), whiteMat);
+      flap.position.set(-4.3, -0.16, side * 4.3);
+      flap.rotation.y = side * 0.32;
+      wg.add(flap);
+      if (side === -1) acParts.flapL = flap; else acParts.flapR = flap;
+
+      const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.14, 5.2), darkMetal);
+      spoiler.position.set(-3.2, 0.28, side * 4.3);
+      spoiler.rotation.y = side * 0.32;
+      wg.add(spoiler);
+      if (side === -1) acParts.spoilerL = spoiler; else acParts.spoilerR = spoiler;
+
+      const ail = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 4.1), whiteMat);
+      ail.position.set(-5.9, 0.02, side * 12.1);
+      ail.rotation.y = side * 0.38;
+      wg.add(ail);
+      if (side === -1) acParts.aileronL = ail; else acParts.aileronR = ail;
+
+      const eng = new THREE.Group();
+      eng.position.set(1.5, -1.58, side * 5.6);
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.15, 0.44), darkMetal);
+      pylon.position.set(-0.6, 0.9, 0);
+      eng.add(pylon);
+      const casing = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 0.96, 4.3, 22), whiteMat);
+      casing.rotation.z = Math.PI / 2;
+      casing.castShadow = true;
+      eng.add(casing);
+      const lip = new THREE.Mesh(
+        new THREE.TorusGeometry(0.99, 0.12, 10, 22),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
+      );
+      lip.rotation.y = Math.PI / 2;
+      lip.position.x = 2.08;
+      eng.add(lip);
+
+      const fanGroup = new THREE.Group();
+      fanGroup.position.x = 1.9;
+      const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 12), darkMetal);
+      spinner.rotation.z = -Math.PI / 2;
+      fanGroup.add(spinner);
+      const bladeGeo = new THREE.BoxGeometry(0.08, 0.86, 0.18);
+      for (let b = 0; b < 14; b++) {
+        const blade = new THREE.Mesh(bladeGeo, darkMetal);
+        const ang = (b / 14) * Math.PI * 2;
+        blade.position.set(0, Math.cos(ang) * 0.45, Math.sin(ang) * 0.45);
+        blade.rotation.x = ang;
+        blade.rotation.y = 0.35;
+        fanGroup.add(blade);
+      }
+      eng.add(fanGroup);
+      if (side === -1) acParts.fanL = fanGroup; else acParts.fanR = fanGroup;
+
+      const exhaust = new THREE.Mesh(
+        new THREE.ConeGeometry(0.82, 4.2, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffa630, transparent: true, opacity: 0.0 })
+      );
+      exhaust.rotation.z = Math.PI / 2;
+      exhaust.position.x = -4.0;
+      eng.add(exhaust);
+      if (side === -1) acParts.exhaustL = exhaust; else acParts.exhaustR = exhaust;
+
+      wg.add(eng);
+    }
+
+    for (const side of [-1, 1]) {
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.28, 6.4), whiteMat);
+      hStab.position.set(-16.8, 0.75, side * 3.15);
+      hStab.rotation.y = side * 0.38;
+      root.add(hStab);
+      const elev = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 5.4), whiteMat);
+      elev.position.set(-18.1, 0.75, side * 3.15);
+      elev.rotation.y = side * 0.38;
+      root.add(elev);
+      if (side === -1) acParts.elevatorL = elev; else acParts.elevatorR = elev;
+    }
+
+    const vShape = new THREE.Shape();
+    vShape.moveTo(0, 0);
+    vShape.lineTo(-4.8, 0);
+    vShape.lineTo(-7.3, 7.4);
+    vShape.lineTo(-4.4, 7.4);
+    vShape.closePath();
+    const vTail = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(vShape, { depth: 0.38, bevelEnabled: false }),
+      navyMat
+    );
+    vTail.position.set(-12.6, 1.35, -0.19);
+    vTail.castShadow = true;
+    root.add(vTail);
+
+    const rudder = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.1, 0.3), orangeMat);
+    rudder.position.set(-19.1, 4.7, 0);
+    rudder.rotation.z = -0.3;
+    root.add(rudder);
+    acParts.rudder = rudder;
+
+    const buildGear = (x, y, z, dualOffset) => {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 2.05, 8), darkMetal);
+      strut.position.y = -0.92;
+      g.add(strut);
+      for (const dz of [-dualOffset, dualOffset]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.38, 16), tireMat);
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set(0, -1.92, dz);
+        g.add(wheel);
+      }
+      gearGroup.add(g);
+      return g;
+    };
+    buildGear(11.2, -1.1, 0, 0.32);
+    buildGear(-0.8, -1.1, -2.65, 0.42);
+    buildGear(-0.8, -1.1, 2.65, 0.42);
+    root.add(gearGroup);
+
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff1e1e })
+    );
+    beacon.position.set(1.0, 2.22, 0);
+    root.add(beacon);
+    acParts.strobes.push(beacon);
   } else {
     const fuse = new THREE.Mesh(new THREE.BoxGeometry(14.5, 1.35, 3.4), primaryMat);
     const nose = new THREE.Mesh(new THREE.ConeGeometry(1.4, 5.2, 4), accentMat);
@@ -279,6 +483,38 @@ function updateAircraftVisuals(dt, acDef) {
     const ang = state.spoilers ? 0.65 : 0;
     acParts.spoilerL.rotation.z = ang;
     acParts.spoilerR.rotation.z = ang;
+  }
+  if (acParts.fanL && acParts.fanR) {
+    const fanSpin = dt * (4 + state.n1 * 0.28);
+    acParts.fanL.rotation.x += fanSpin;
+    acParts.fanR.rotation.x += fanSpin;
+  }
+  if (acParts.exhaustL && acParts.exhaustR) {
+    const thrFrac = state.engineOut ? 0 : clamp((state.n1 - 55) / 45, 0, 1);
+    const op = thrFrac * (state.mode === 'playing' ? 0.42 : 0.0);
+    acParts.exhaustL.material.opacity = op;
+    acParts.exhaustR.material.opacity = op;
+    acParts.exhaustL.scale.set(1, 0.7 + thrFrac * 0.6, 1);
+    acParts.exhaustR.scale.set(1, 0.7 + thrFrac * 0.6, 1);
+  }
+  if (acParts.flapL && acParts.flapR) {
+    const flDef = acDef.flaps[state.flapsIdx] || acDef.flaps[0];
+    const flRad = -degToRad(flDef.deg * 0.75);
+    acParts.flapL.rotation.z = flRad;
+    acParts.flapR.rotation.z = flRad;
+  }
+  if (acParts.aileronL && acParts.aileronR) {
+    const aRoll = (state.controls.smoothRoll || 0) * 0.35;
+    acParts.aileronL.rotation.z = aRoll;
+    acParts.aileronR.rotation.z = -aRoll;
+  }
+  if (acParts.elevatorL && acParts.elevatorR) {
+    const ePitch = (state.controls.smoothPitch || 0) * 0.32;
+    acParts.elevatorL.rotation.z = ePitch;
+    acParts.elevatorR.rotation.z = ePitch;
+  }
+  if (acParts.rudder) {
+    acParts.rudder.rotation.y = (state.controls.smoothYaw || 0) * 0.36;
   }
   for (const f of acParts.abFlames) {
     f.visible = state.abActive && !state.engineOut && state.mode === 'playing';
