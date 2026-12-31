@@ -1,4 +1,4 @@
-# Simulador de Vuelo 3D — v2.2 (Gráficos PBR)
+# Simulador de Vuelo 3D — v2.3 (Gráficos PBR + interfaz)
 
 Simulador de vuelo 3D en el navegador, en español, con 5 aeronaves, 3 mapas grandes
 y 4 aeródromos por mapa. Funciona con **Three.js r128** y no necesita compilación:
@@ -37,6 +37,41 @@ basta con abrir `index.html` desde un servidor estático.
 - Bosques instanciados (una malla para troncos y otra para copas) con densidad por ruido,
   excluidos de pistas y plataformas.
 - Viñeta cinematográfica, pantalla de carga con progreso real y HUD sin cambios de estilo.
+
+## Novedades de la v2.3 — Interfaz y aterrizaje
+
+### Maquetación de controles e instrumentos
+- **Barra superior en dos filas**: telemetría arriba (reparto proporcional, sin saltos) y
+  botones de vista debajo; ya no se pisan entre sí ni con el HUD.
+- **Mandos inferiores en rejilla** (acelerador · docks · joystick táctil): los botones
+  tienen rótulos cortos y `white-space: nowrap`, así que nunca se parten en dos líneas
+  ni se desbordan. El ancho de los docks está limitado para no tocar el acelerador.
+- **HUD que se adapta al espacio libre** (`getHudLayout`): mide la altura real ocupada por
+  la barra superior y por los mandos, y coloca cinta de rumbo, cintas de velocidad y
+  altitud, escalas, PFD y radar solo dentro de la franja libre. El PFD y el radar se
+  escalan si hay poco alto.
+- El banner de alerta y los avisos flotantes tienen su propia franja, así que tampoco
+  tapan los instrumentos.
+- Comprobado automáticamente (sin solapes de controles, nada fuera de pantalla, cero
+  píxeles de HUD dentro de las zonas de interfaz) en 1280×720, 1024×576, 900×600 y 414×896.
+
+### Aterrizaje: la misión se cierra al detenerse
+- Al tomar tierra se registra el aeródromo y se entra en **fase de rodaje** (`landingPhase`):
+  la misión **no** termina en el momento del contacto.
+- El panel de "misión cumplida" solo aparece cuando el avión está **completamente
+  detenido** (≤ 3 kt durante más de 0,8 s) en el aeropuerto de destino.
+- Durante el rodaje se muestra el aviso «ATERRIZADO · RUEDA Y FRENA HASTA DETENERTE»,
+  y si el avión despega de nuevo el rodaje se cancela.
+- El informe final incluye la distancia de rodaje.
+
+### Correcciones de física y geometría
+- **Ejes de aeropuerto**: el aplanado del terreno, la detección de pista y la exclusión de
+  árboles usaban una rotación invertida; ahora comparten `worldToAirportLocal`, con lo que
+  la pista, las plataformas y la zona de aterrizaje coinciden con la malla visible.
+- **Empuje reverso**: usaba el porcentaje de N1 como fracción de potencia (hacía frenar de
+  golpe y luego empujar hacia atrás). Ahora aplica un 38 % de la potencia con signo negativo.
+- La plataforma de césped del aeródromo se funde con el terreno mediante `alphaMap`,
+  sin dejar un rectángulo visible.
 
 ## Estructura
 

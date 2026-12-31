@@ -69,6 +69,44 @@ function getRadarPoint(wx, wz, cx, cy, size, rangeM, hdgDeg, mode) {
   return { x: cx + dx * pxPerM, y: cy + dz * pxPerM };
 }
 
+
+// Mide las zonas ocupadas por la interfaz (barra superior y mandos inferiores)
+// para colocar los instrumentos del HUD solo en el espacio libre.
+function getHudLayout() {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const topEl = document.getElementById('top-bar');
+  const ctrlEl = document.getElementById('flight-controls');
+  let topY = 12;
+  if (topEl) {
+    const r = topEl.getBoundingClientRect();
+    if (r.height > 0) topY = Math.max(topY, r.bottom);
+  }
+  let botY = H - 12;
+  if (ctrlEl) {
+    const r = ctrlEl.getBoundingClientRect();
+    if (r.height > 0) botY = Math.min(botY, r.top);
+  }
+  const bandTop = topY + 8;          // inicio de la zona de vuelo
+  const alertBand = 30;              // franja del banner de alerta
+  const toastBand = 32;              // franja de avisos
+  const headingY = bandTop + alertBand + toastBand;
+  const contentTop = headingY + 30;  // debajo de la cinta de rumbo
+  const contentBottom = Math.max(contentTop + 110, botY - 8);
+  return {
+    W, H, bandTop, headingY, contentTop, contentBottom,
+    contentH: contentBottom - contentTop
+  };
+}
+
+// Coloca el banner de alerta y el aviso dentro de su franja, sin pisar el HUD
+function syncOverlayPositions(L) {
+  const banner = document.getElementById('alert-banner');
+  const toast = document.getElementById('toast');
+  if (banner) banner.style.top = (L.bandTop) + 'px';
+  if (toast) toast.style.top = (L.bandTop + 32) + 'px';
+}
+
 function drawTape(ctx, x, y, w, h, value, step, pxPerUnit, align, label, color, opts = {}) {
   ctx.save();
   ctx.fillStyle = 'rgba(4, 10, 20, 0.50)';
@@ -767,10 +805,13 @@ function drawAirbusPFD(ctx, x, y, w, h, acDef, destAp, ils) {
 }
 
 // Dynamic Moving Map / Navigation Radar (Track-Up or North-Up)
-function drawMinimap(ctx, W, H, mapDef, destAp) {
-  const size = Math.min(168, Math.max(128, W * 0.145));
+function drawMinimap(ctx, W, H, mapDef, destAp, L) {
+  // El radar se adapta a la altura libre: nunca invade los mandos
+  const availH = L ? Math.max(80, L.contentH - 22) : 160;
+  const size = Math.min(168, Math.max(96, W * 0.145), availH);
   const x = W - size - 14;
-  const y = H - size - 14;
+  const limit = L ? L.contentBottom : H - 14;
+  const y = Math.max((L ? L.contentTop : 14) + 18, limit - size - 4);
   const cx = x + size / 2;
   const cy = y + size / 2;
   const rangeKm = state.radarRangeKm || 20;
@@ -988,11 +1029,14 @@ function drawCockpitFrame(ctx, W, H, acDef) {
 
 function renderHud(mapDef, acDef) {
   if (!hudCtx) return;
+  const ctx = hudCtx;
   const W = window.innerWidth;
   const H = window.innerHeight;
-  const ctx = hudCtx;
   ctx.clearRect(0, 0, W, H);
   if (state.mode !== 'playing') return;
+
+  const L = getHudLayout();
+  syncOverlayPositions(L);
 
   const isCockpit = state.cameraIndex === 1;
   const isFighter = acDef.cockpitType === 'fighter' || acDef.cockpitType === 'stealth';
@@ -1005,14 +1049,16 @@ function renderHud(mapDef, acDef) {
   }
 
   const cx = W / 2;
-  const cy = isCockpit ? H * 0.35 : H * 0.44;
-  const tapeH = Math.min(240, H * 0.38);
+  // Se reservan 46 px al final de la zona para las lecturas (AGL/VS/AOA/G/TRM)
+  const tapeAvail = Math.max(70, L.contentH - 46);
+  const tapeH = Math.min(220, tapeAvail);
+  const cy = L.contentTop + 2 + tapeH / 2;
   const tapeOffset = Math.min(230, W * 0.24);
 
-  // Heading tape across top
-  drawHeadingTape(ctx, cx, 62, Math.min(340, W * 0.5), 24, state.hdgDeg, ils.brgToAp, hudColor);
+  // Cinta de rumbo (debajo de las franjas de alerta y avisos)
+  drawHeadingTape(ctx, cx, L.headingY, Math.min(340, W * 0.5), 24, state.hdgDeg, ils.brgToAp, hudColor);
 
-  // Airspeed tape (left)
+  // Cinta de velocidad (izquierda)
   drawTape(ctx, cx - tapeOffset - 56, cy - tapeH / 2, 54, tapeH, state.ias, acDef.id === 'cessna' ? 20 : 40, acDef.id === 'cessna' ? 2.4 : 1.1, 'right', 'IAS KT', hudColor, {
     minZero: true,
     stallVal: (acDef.flaps[state.flapsIdx] || acDef.flaps[0]).stallKts,
@@ -1020,7 +1066,7 @@ function renderHud(mapDef, acDef) {
     targetVal: state.ap.master && state.ap.spd ? state.ap.targetSpdKts : null
   });
 
-  // Altitude tape (right)
+  // Cinta de altitud (derecha)
   drawTape(ctx, cx + tapeOffset, cy - tapeH / 2, 62, tapeH, state.altFt, 200, 0.16, 'left', 'ALT FT', hudColor, {
     minZero: false,
     targetVal: state.ap.master && state.ap.alt ? state.ap.targetAltFt : null
@@ -1038,24 +1084,43 @@ function renderHud(mapDef, acDef) {
   ctx.fillText(`G ${state.gLoad.toFixed(1)}`, cx - tapeOffset - 4, cy + tapeH / 2 + 25);
   ctx.fillText(isFighter ? `M ${state.mach.toFixed(2)}` : `TRM ${state.trimDeg.toFixed(1)}°`, cx - tapeOffset - 4, cy + tapeH / 2 + 37);
 
-  // Subtle center pitch ladder
-  drawPitchLadder(ctx, cx, cy, hudColor, isCockpit ? 105 : 82);
-
-  // Classic Airbus-Style PFD
-  if (state.pfdVisible !== false) {
-    if (isCockpit) {
-      const pfdW = Math.min(256, W * 0.28);
-      const pfdH = pfdW * (264 / 280);
-      const pfdX = Math.max(14, W * 0.24 - pfdW / 2);
-      const pfdY = Math.max(H * 0.56, H - pfdH - 12);
-      drawAirbusPFD(ctx, pfdX, pfdY, pfdW, pfdH, acDef, destAp, ils);
-    } else {
-      const pfdW = Math.min(220, Math.max(176, W * 0.175));
-      const pfdH = pfdW * (264 / 280);
-      drawAirbusPFD(ctx, 14, H - pfdH - 14, pfdW, pfdH, acDef, destAp, ils);
-    }
+  // Escala de cabeceo central
+  if (L.contentH >= 150) {
+    drawPitchLadder(ctx, cx, cy, hudColor, Math.min(isCockpit ? 105 : 82, L.contentH * 0.40));
   }
 
-  // Dynamic Moving Map / Navigation Radar
-  drawMinimap(ctx, W, H, mapDef, destAp);
+  // Aviso de rodaje: la misión se cierra al detenerse
+  if (state.landingPhase === 'rollout' && state.mode === 'playing') {
+    const msg = 'ATERRIZADO · RUEDA Y FRENA HASTA DETENERTE';
+    ctx.font = 'bold 12px monospace';
+    const tw = ctx.measureText(msg).width;
+    const bx = cx - tw / 2 - 14;
+    const by = L.contentBottom - 34;
+    ctx.fillStyle = 'rgba(5, 20, 34, 0.82)';
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(bx, by, tw + 28, 26);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#4ade80';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(msg, cx, by + 13);
+  }
+
+  // PFD estilo Airbus, escalado para que quepa siempre en la zona libre
+  if (state.pfdVisible !== false) {
+    const availH = Math.max(70, L.contentH - 8);
+    const maxByHeight = availH * (280 / 264);
+    const pfdW = Math.min(220, Math.max(120, W * 0.175), maxByHeight);
+    const pfdH = pfdW * (264 / 280);
+    const pfdX = 14;
+    const pfdY = Math.max(L.contentTop, L.contentBottom - pfdH - 4);
+    drawAirbusPFD(ctx, pfdX, pfdY, pfdW, pfdH, acDef, destAp, ils);
+  }
+
+  // Radar / mapa móvil en la esquina inferior derecha de la zona libre
+  drawMinimap(ctx, W, H, mapDef, destAp, L);
 }
+

@@ -37,6 +37,12 @@ function resetFlightState(mission, mapDef, acDef) {
   state.missionTime = 0;
   state.crashed = false;
   state.landedAtAirportId = null;
+  state.landingPhase = 'none';   // none -> rollout (rodando) -> stopped -> done
+  state.landingApId = null;
+  state.landingTimer = 0;
+  state.landingRollM = 0;
+  state.tdX = 0;
+  state.tdZ = 0;
   state.engineOut = !!mission.engineOut;
   state.fuel = 100;
   state.windZ = mission.windZ || 0;
@@ -238,8 +244,9 @@ function stepPhysics(dt, mapDef, acDef) {
   // Forward acceleration & drag (flight-idle N1 reads ~18%, effective thrust ~0%)
   const rho = Math.max(0.35, 1.225 * Math.exp(-Math.max(0, state.y) / 9500));
   const v = Math.max(0, state.speed);
+  // Empuje reverso: fracción de la potencia máxima (el N1 está en %, no en fracción)
   const effN1 = state.revActive && acDef.hasRev
-    ? state.n1
+    ? clamp(state.n1 / 100, 0, 1) * 0.38
     : clamp((state.n1 - 18) / 82, 0, 1.35);
   const thrustFactor = state.engineOut || !hasFuel ? 0 : effN1;
   const abMult = state.abActive && acDef.hasAB ? acDef.abMultiplier : 1.0;
@@ -333,6 +340,9 @@ function stepPhysics(dt, mapDef, acDef) {
   if (state.onGround && state.ias >= baseStallKts * 0.95 && state.pitch > 0.045) {
     state.onGround = false;
     state.hasTakenOff = true;
+    state.landingPhase = 'none';
+    state.landingTimer = 0;
+    state.landingRollM = 0;
     state.vy = Math.max(1.5, state.speed * sinP);
     if (typeof showToast === 'function') showToast('¡En el aire! Tren arriba (G)');
   }
@@ -401,26 +411,61 @@ function stepPhysics(dt, mapDef, acDef) {
 
       if (apSurf) {
         state.landedAtAirportId = apSurf.airport.id;
+        // La misión NO termina al tocar tierra: hay que detener el avión
+        state.landingPhase = 'rollout';
+        state.landingApId = apSurf.airport.id;
+        state.landingTimer = 0;
+        state.landingRollM = 0;
+        state.tdX = state.x;
+        state.tdZ = state.z;
         if (typeof showToast === 'function') {
-          showToast(`Toma en ${apSurf.airport.id} (${state.touchdownFpm} fpm)`);
-        }
-        // Check if destination reached (after taking off or in approach mode)
-        if (state.hasTakenOff && apSurf.airport.id === state.destId) {
-          const grade = state.touchdownFpm < 180 ? 'SUAVE' : state.touchdownFpm < 360 ? 'BUENO' : state.touchdownFpm < 620 ? 'DURO' : 'REBOTE';
-          if (typeof AudioSys !== 'undefined') AudioSys.playSuccess();
-          if (typeof endMissionCallback === 'function') {
-            endMissionCallback({
-              success: true,
-              grade,
-              title: `¡Aterrizaje en ${apSurf.airport.name}!`,
-              sub: `Pista ${apSurf.airport.id} · ${state.touchdownFpm} fpm · ${state.touchdownG}G`
-            });
-          }
+          showToast(`Toma en ${apSurf.airport.id} · ${state.touchdownFpm} fpm · frena hasta detenerte`);
         }
       }
     } else {
       state.y = wheelY;
       state.vy = 0;
+
+      // Rodaje posterior a la toma: la misión se cierra solo cuando el avión
+      // está completamente detenido sobre el aeródromo.
+      if (state.landingPhase === 'rollout') {
+        state.landingTimer += dt;
+        state.landingRollM = Math.hypot(state.x - state.tdX, state.z - state.tdZ);
+        const stopped = state.ias <= 3.0 && state.landingTimer > 0.8;
+        if (stopped) {
+          const apSurf = findAirportSurface(state.x, state.z, mapDef);
+          const apId = state.landingApId;
+          const apDef = getAirportById(mapDef, apId);
+          const atDest = apId === state.destId;
+          state.landingPhase = 'stopped';
+          const destAp = getAirportById(mapDef, state.destId);
+          if (atDest && state.hasTakenOff) {
+            const roll = state.landingRollM;
+            const grade = state.touchdownFpm < 180 && roll < 1400 ? 'SUAVE'
+              : state.touchdownFpm < 360 ? 'BUENO'
+              : state.touchdownFpm < 620 ? 'DURO' : 'REBOTE';
+            state.landingPhase = 'done';
+            if (typeof AudioSys !== 'undefined') AudioSys.playSuccess();
+            if (typeof endMissionCallback === 'function') {
+              endMissionCallback({
+                success: true,
+                grade,
+                title: `¡Misión cumplida en ${apDef ? apDef.name : apId}!`,
+                sub: `Pista ${apId} · ${state.touchdownFpm} fpm · ${state.touchdownG}G · rodaje ${Math.round(roll)} m`
+              });
+            }
+          } else if (!atDest && apDef) {
+            if (typeof showToast === 'function') {
+              showToast(`Detenido en ${apDef.id}. El destino era ${destAp ? destAp.id : state.destId}.`);
+            }
+          } else if (!state.hasTakenOff) {
+            // El avión nunca despegó: no se cumple la misión
+            if (typeof showToast === 'function') {
+              showToast('Aún no has despegado: despega y regresa para cumplir la misión.');
+            }
+          }
+        }
+      }
     }
   }
 

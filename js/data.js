@@ -609,6 +609,12 @@ const state = {
   engineOut: false,
   crashed: false,
   landedAtAirportId: null,
+  landingPhase: 'none',   // none | rollout | stopped | done
+  landingApId: null,
+  landingTimer: 0,
+  landingRollM: 0,
+  tdX: 0,
+  tdZ: 0,
   hasTakenOff: false,
   maxSpeedReached: 0,
   maxAltReached: 0,

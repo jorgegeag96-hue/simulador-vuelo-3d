@@ -56,16 +56,22 @@ function getRawTerrainHeight(x, z, mapDef) {
   }
 }
 
+// Convierte coordenadas del mundo a los ejes locales del aeropuerto:
+// lx = distancia a lo largo de la pista, lz = distancia lateral.
+// (World: X = cos(yaw), Z = -sin(yaw) para el rumbo; con yaw = headingToYaw(hdg).)
+function worldToAirportLocal(x, z, ap) {
+  const yaw = headingToYaw(ap.hdg);
+  const fx = Math.cos(yaw), fz = -Math.sin(yaw);
+  const dx = x - ap.x, dz = z - ap.z;
+  return { lx: dx * fx + dz * fz, lz: dx * fz - dz * fx };
+}
+
 function getTerrainHeight(x, z, mapDef) {
   let h = getRawTerrainHeight(x, z, mapDef);
   for (const ap of mapDef.airports) {
-    const yaw = headingToYaw(ap.hdg);
-    const cos = Math.cos(-yaw);
-    const sin = Math.sin(-yaw);
-    const dx = x - ap.x;
-    const dz = z - ap.z;
-    const lx = dx * cos - dz * sin;
-    const lz = dx * sin + dz * cos;
+    const loc = worldToAirportLocal(x, z, ap);
+    const lx = loc.lx;
+    const lz = loc.lz;
     const halfL = ap.len * 0.5 + 320;
     const halfW = Math.max(260, ap.wid * 4.5);
     const nx = Math.max(0, Math.abs(lx) - halfL);
@@ -85,13 +91,9 @@ function getTerrainHeight(x, z, mapDef) {
 
 function findAirportSurface(x, z, mapDef) {
   for (const ap of mapDef.airports) {
-    const yaw = headingToYaw(ap.hdg);
-    const cos = Math.cos(-yaw);
-    const sin = Math.sin(-yaw);
-    const dx = x - ap.x;
-    const dz = z - ap.z;
-    const lx = dx * cos - dz * sin;
-    const lz = dx * sin + dz * cos;
+    const loc = worldToAirportLocal(x, z, ap);
+    const lx = loc.lx;
+    const lz = loc.lz;
     const onRunway = Math.abs(lx) <= ap.len * 0.5 + 25 && Math.abs(lz) <= ap.wid * 0.55;
     const onApron = Math.abs(lx) <= ap.len * 0.5 + 200 && Math.abs(lz) <= ap.wid * 3.0;
     if (onRunway || onApron) {
@@ -511,6 +513,35 @@ function createTerrainMaterial(mapDef) {
   return mat;
 }
 
+// Fundido en los bordes de la plataforma del aeródromo para que se integre
+// en el terreno sin dejar un rectángulo visible.
+function createPadFadeTexture() {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, S, S);
+  // degradado blanco en el centro que se apaga hacia los bordes
+  const g = ctx.createRadialGradient(S / 2, S / 2, S * 0.18, S / 2, S / 2, S * 0.52);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.72, '#ffffff');
+  g.addColorStop(1, '#000000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  // suavizado direccional para que el borde largo no quede circular
+  const edge = ctx.createLinearGradient(0, 0, 0, S);
+  edge.addColorStop(0, 'rgba(0,0,0,0.85)');
+  edge.addColorStop(0.10, 'rgba(0,0,0,0)');
+  edge.addColorStop(0.90, 'rgba(0,0,0,0)');
+  edge.addColorStop(1, 'rgba(0,0,0,0.85)');
+  ctx.fillStyle = edge;
+  ctx.fillRect(0, 0, S, S);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
 function buildAirportMesh(ap, mapDef) {
   const g = new THREE.Group();
   const yaw = headingToYaw(ap.hdg);
@@ -525,10 +556,19 @@ function buildAirportMesh(ap, mapDef) {
   const padGeo = new THREE.PlaneGeometry(padW, padH);
   scaleUV(padGeo, padW / 22, padH / 22);
   padGeo.rotateX(-Math.PI / 2);
-  const pad = new THREE.Mesh(padGeo, new THREE.MeshStandardMaterial({
-    map: padTex, roughness: 0.95, metalness: 0.0, color: 0xffffff
-  }));
+  const padMat = new THREE.MeshStandardMaterial({
+    map: padTex,
+    roughness: 0.95,
+    metalness: 0.0,
+    color: 0xd8dfcd,
+    alphaMap: createPadFadeTexture(),
+    transparent: true,
+    depthWrite: false
+  });
+  padMat.userData.isPad = true;
+  const pad = new THREE.Mesh(padGeo, padMat);
   pad.position.y = 0.08;
+  pad.renderOrder = -1;
   pad.receiveShadow = true;
   g.add(pad);
 
@@ -846,12 +886,8 @@ function buildWorld(mapDef) {
       if (dens < 0.44) continue;
       let blocked = false;
       for (const ap of mapDef.airports) {
-        const yaw = headingToYaw(ap.hdg);
-        const cs = Math.cos(-yaw), sn = Math.sin(-yaw);
-        const dx = x - ap.x, dz = z - ap.z;
-        const lx = dx * cs - dz * sn;
-        const lz = dx * sn + dz * cs;
-        if (Math.abs(lx) < ap.len * 0.5 + 160 && Math.abs(lz) < ap.wid * 4.6 + 150) { blocked = true; break; }
+        const loc = worldToAirportLocal(x, z, ap);
+        if (Math.abs(loc.lx) < ap.len * 0.5 + 160 && Math.abs(loc.lz) < ap.wid * 4.6 + 150) { blocked = true; break; }
       }
       if (blocked) continue;
       const sc = 0.95 + hash2(i, 5.5) * 1.25;

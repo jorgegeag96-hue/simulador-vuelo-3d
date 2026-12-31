@@ -532,3 +532,105 @@ kbd {
   transition: width 0.18s ease-out;
 }
 .load-pct { font-size: 12px; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; }
+
+/* ================= v2.3: maquetación de controles e instrumentos ================= */
+/* Barra superior en dos filas: telemetría arriba, botones de vista debajo */
+#top-bar {
+  top: 8px; left: 8px; right: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+#top-bar .top-group {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 5px;
+}
+#top-bar .top-group:first-child { justify-content: flex-start; }
+#top-bar .top-group:last-child { justify-content: flex-end; }
+.telemetry-strip {
+  width: 100%;
+  justify-content: space-between;
+  gap: clamp(4px, 0.7vw, 10px);
+  padding: 5px 10px;
+  border-radius: 12px;
+}
+.tel-item { min-width: 0; flex: 1 1 0; }
+.tel-label { white-space: nowrap; }
+.icon-btn { white-space: nowrap; padding: 6px 9px; font-size: 11.5px; }
+
+/* Mandos inferiores: sin desbordes ni botones partidos */
+#flight-controls {
+  bottom: 8px; left: 8px; right: 8px;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* Columna central: ancho máximo para que los docks nunca toquen el acelerador */
+#flight-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "thr docks joy";
+  align-items: end;
+}
+#flight-controls > .ctrl-panel:first-child { grid-area: thr; }
+#flight-controls > .center-docks { grid-area: docks; }
+#flight-controls > .ctrl-panel.hide-desktop { grid-area: joy; justify-self: end; }
+
+.center-docks {
+  min-width: 0;
+  max-width: min(100%, 760px);
+  margin: 0 auto;
+  gap: 5px;
+}
+.ap-dock, .sys-dock {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 12px;
+}
+.dock-tag { align-self: center; white-space: nowrap; }
+.sys-btn {
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  flex: 0 0 auto;
+}
+.sys-btn .dot { flex: 0 0 auto; }
+.sys-btn > span:not(.dot) { white-space: nowrap; }
+.trim-btn { padding: 5px 7px; }
+.throttle-wrap { width: 72px; padding: 7px 5px; }
+.throttle-track { height: 104px; }
+.thr-btn-row { flex-direction: column; gap: 3px; }
+.thr-btn-row .mini-btn { width: 100%; }
+
+/* El joystick táctil solo ocupa rejilla cuando existe */
+.ctrl-panel.hide-desktop { display: none; }
+@media (pointer: coarse) {
+  .ctrl-panel.hide-desktop { display: block; }
+  [data-key]::after { display: none; }
+}
+
+/* Zona de avisos: el HUD se aparta para que nunca se pisen */
+#alert-banner { top: 92px; }
+#toast { top: 124px; }
+
+@media (max-width: 900px) {
+  #top-bar .top-group { flex-wrap: wrap; }
+  .telemetry-strip { flex-wrap: wrap; row-gap: 3px; justify-content: center; }
+  .tel-item { flex: 0 0 auto; min-width: 44px; }
+  #flight-controls { grid-template-columns: auto; grid-template-areas: "thr" "docks" "joy"; row-gap: 6px; justify-items: center; }
+  .throttle-wrap { width: 100%; }
+  .sys-btn { font-size: 9.5px; }
+}
+@media (max-width: 640px) {
+  .throttle-track { height: 78px; }
+  .throttle-wrap { flex-direction: row; width: auto; gap: 8px; }
+  .thr-btn-row { flex-direction: row; }
+}
