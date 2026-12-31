@@ -531,24 +531,56 @@ function frame(ts) {
   renderHud(mapDef, acDef);
 }
 
+function setLoadingProgress(p) {
+  const pct = Math.max(0, Math.min(100, Math.round(p * 100)));
+  const fill = document.getElementById('load-fill');
+  const label = document.getElementById('load-pct');
+  if (fill) fill.style.width = pct + '%';
+  if (label) label.textContent = pct + '%';
+}
+
+function hideLoading() {
+  const el = document.getElementById('loading');
+  if (el) {
+    el.classList.add('hidden');
+    el.style.display = 'none';
+  }
+}
+
 function initApp() {
   endMissionCallback = showDebrief;
   initThree();
   initHud();
   initCameraVectors();
-  bindEvents();
 
-  const mapDef = getMapById(state.mapId);
-  const acDef = getAircraftById(state.acId);
-  buildWorld(mapDef);
-  buildAircraftModel(acDef);
-  resetFlightState(getActiveMission(), mapDef, acDef);
-  renderAircraftCards();
-  renderMapCards();
-  populateAirportSelects();
-  renderMissionCards();
-  syncThrottleUi(acDef);
-  requestAnimationFrame(frame);
+  // Carga de texturas PBR antes de construir el mundo (con pantalla de carga)
+  const boot = () => {
+    const mapDef = getMapById(state.mapId);
+    const acDef = getAircraftById(state.acId);
+    buildWorld(mapDef);
+    buildAircraftModel(acDef);
+    bindEvents();
+    resetFlightState(getActiveMission(), mapDef, acDef);
+    renderAircraftCards();
+    renderMapCards();
+    populateAirportSelects();
+    renderMissionCards();
+    syncThrottleUi(acDef);
+    hideLoading();
+    requestAnimationFrame(frame);
+  };
+
+  if (typeof TexLib !== 'undefined' && TexLib.loadAll) {
+    TexLib.loadAll((p) => setLoadingProgress(p)).then(() => {
+      if (TexLib.setMaxAnisotropy && renderer) {
+        TexLib.setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
+      }
+      setLoadingProgress(1);
+      boot();
+    }).catch(() => boot());
+  } else {
+    boot();
+  }
 }
 
 if (typeof window !== 'undefined') {

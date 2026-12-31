@@ -3,14 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Simulador de Vuelo 3D v2.1 — Aeronaves, Mapas y Cabina Pro</title>
+<title>Simulador de Vuelo 3D v2.2 — Gráficos Realistas PBR</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/textures.js"></script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="game-container">
   <canvas id="three-canvas"></canvas>
   <canvas id="hud-canvas"></canvas>
+</div>
+
+<!-- Viñeta cinematográfica -->
+<div id="vignette"></div>
+
+<!-- Pantalla de carga -->
+<div id="loading" class="overlay">
+  <div class="modal-card glass loading-card">
+    <h2>Simulador de Vuelo 3D</h2>
+    <p class="modal-sub">Cargando texturas y materiales PBR…</p>
+    <div class="load-track"><div id="load-fill"></div></div>
+    <p class="load-pct" id="load-pct">0%</p>
+  </div>
 </div>
 
 <!-- Top Flight Telemetry Bar -->
@@ -99,9 +113,10 @@
     <div class="menu-header">
       <div>
         <div class="badge-row">
-          <span class="badge cyan">v2.1</span>
+          <span class="badge cyan">v2.2</span>
           <span class="badge emerald">5 Aeronaves</span>
           <span class="badge amber">3 Mapas Grandes</span>
+          <span class="badge">Texturas PBR</span>
         </div>
         <h1>Simulador de Vuelo 3D</h1>
         <p class="menu-sub">Cabinas realistas, física ágil, piloto automático, múltiples aeropuertos y alertas GPWS.</p>

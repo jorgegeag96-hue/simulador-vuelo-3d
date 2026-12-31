@@ -14,23 +14,36 @@ function decorateAirport(g, ap, mapDef, pad) {
   };
   const box = (parent, sx, sy, sz, mat, x, y, z) => add(parent, new THREE.BoxGeometry(sx, sy, sz), mat, x, y, z);
 
-  // Césped con franjas de siega (o arena con grano)
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const ctx = c.getContext('2d');
-  for (let i = 0; i < 16; i++) {
-    ctx.fillStyle = desert ? (i % 2 ? '#bb9e78' : '#b29470') : (i % 2 ? '#47683c' : '#3d5c34');
-    ctx.fillRect(i * 32, 0, 32, 512);
+  // Césped/arena con textura PBR real + franjas de siega suaves
+  const baseName = desert ? 'sand' : (mapDef.terrainType === 'alpine' ? 'forest' : 'meadow');
+  const baseTex = TexLib.get(baseName);
+  const norTex = TexLib.get(baseName + '_nor');
+  if (baseTex && baseTex.image && baseTex.image.width) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    const tiles = 4;
+    for (let i = 0; i < tiles; i++) {
+      ctx.drawImage(baseTex.image, i * (512 / tiles), 0, 512 / tiles, 512);
+    }
+    // Franjas de siega (alternando luminosidad, como en aeródromos reales)
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.055)' : 'rgba(0,20,0,0.14)';
+      ctx.fillRect(i * 32, 0, 32, 512);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 1);
+    tex.anisotropy = 8;
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    pad.material.map = tex;
+    if (norTex) pad.material.normalMap = TexLib.tiled(baseName + '_nor', 26, 26);
+    pad.material.roughness = 0.95;
+    pad.material.metalness = 0;
+    pad.material.needsUpdate = true;
+  } else {
+    pad.material.map = baseTex;
   }
-  for (let i = 0; i < 9000; i++) {
-    ctx.fillStyle = i % 2 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,220,0.09)';
-    ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(5, 1);
-  tex.anisotropy = 8;
-  pad.material.map = tex;
   pad.material.color.set(0xffffff);
 
   // Luces azules de rodaje (una sola malla para no perder rendimiento)

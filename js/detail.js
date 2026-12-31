@@ -98,6 +98,7 @@ function upgradeDetail(root, isAircraft) {
     if (!o.isMesh || o.isInstancedMesh) return;
     const m = o.material;
     if (!m || !m.isMeshStandardMaterial) return;
+    if (m.userData && (m.userData.isTerrain || m.userData.isWater)) return;
     if (m.map) { m.map.anisotropy = aniso; m.map.needsUpdate = true; return; }
     if (m.transparent) return;
 

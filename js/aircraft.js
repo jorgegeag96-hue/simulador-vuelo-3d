@@ -89,7 +89,15 @@ function buildAircraftModel(acDef) {
     m.position.set(x, y, z);
     root.add(m);
     if (isStrobe) acParts.strobes.push(m);
-    else acParts.navLights.push(m);
+    else {
+      acParts.navLights.push(m);
+      if (typeof makeGlowSprite === 'function' && m.parent) {
+        const halo = makeGlowSprite(colorHex, 3.4, 0.5);
+        halo.position.copy(m.position);
+        m.parent.add(halo);
+        acParts.navLights.push(halo);
+      }
+    }
   }
 
   function addABFlame(x, y, z, rad = 0.55, len = 4.2) {
@@ -297,11 +305,23 @@ function buildAircraftModel(acDef) {
       nav.position.set(-5.0, 0.1, side * 15.7);
       wg.add(nav);
       acParts.navLights.push(nav);
+      if (typeof makeGlowSprite === 'function') {
+        const halo = makeGlowSprite(side === -1 ? 0xff2222 : 0x00ff66, 4.2, 0.55);
+        halo.position.copy(nav.position);
+        wg.add(halo);
+        acParts.navLights.push(halo);
+      }
 
       const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
       strobe.position.set(-5.6, 0.1, side * 15.75);
       wg.add(strobe);
       acParts.strobes.push(strobe);
+      if (typeof makeGlowSprite === 'function') {
+        const sHalo = makeGlowSprite(0xffffff, 5.5, 0.5);
+        sHalo.position.copy(strobe.position);
+        strobe.userData.halo = sHalo;
+        wg.add(sHalo);
+      }
 
       const flap = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.22, 6.4), whiteMat);
       flap.position.set(-4.3, -0.16, side * 4.3);
