@@ -14,6 +14,12 @@ function initCameraVectors() {
   }
 }
 
+function expoCurve(val, expo) {
+  const s = Math.sign(val);
+  const a = Math.abs(val);
+  return s * Math.pow(a, expo);
+}
+
 function disengageAutopilot(reason) {
   if (!state.ap.master) return;
   state.ap.master = false;
@@ -37,6 +43,7 @@ function resetFlightState(mission, mapDef, acDef) {
   state.windX = 0;
   state.camShake = 0;
   state.stallWarn = false;
+  state.stallIntensity = 0;
   state.gpwsWarn = '';
   state.gearWarn = false;
   state.overspeedWarn = false;
@@ -57,8 +64,12 @@ function resetFlightState(mission, mapDef, acDef) {
   state.ap.targetSpdKts = Math.round(acDef.cruiseKts);
 
   if (mission.mode === 'approach') {
+    // Spawn on 5.5 km final aligned with destination runway
     const appDist = acDef.id === 'cessna' ? 2800 : 5600;
     const appAltM = appDist * Math.tan(degToRad(3.2));
+    state.x = destAp.x - Math.cos(headingToYaw(destAp.hdg)) * appDist;
+    state.z = destAp.z - Math.sin(headingToYaw(destAp.hdg)) * (-appDist);
+    // Exact local-to-world inverse of runway axis (+X rotated by yaw around Y)
     const dYaw = headingToYaw(destAp.hdg);
     state.x = destAp.x - Math.cos(dYaw) * appDist;
     state.z = destAp.z + Math.sin(dYaw) * appDist;
@@ -78,6 +89,7 @@ function resetFlightState(mission, mapDef, acDef) {
     state.ap.targetAltFt = Math.round(state.y * M_TO_FT / 100) * 100;
     state.ap.targetSpdKts = vRefKts;
   } else {
+    // Spawn on origin runway threshold ready for takeoff
     const startOffset = -originAp.len * 0.42;
     state.x = originAp.x + cos * startOffset;
     state.z = originAp.z - sin * startOffset;
@@ -98,6 +110,9 @@ function resetFlightState(mission, mapDef, acDef) {
   state.pitchVel = 0;
   state.rollVel = 0;
   state.yawVel = 0;
+  state.controls.smoothPitch = 0;
+  state.controls.smoothRoll = 0;
+  state.controls.smoothYaw = 0;
   state.ias = state.speed * MS_TO_KTS;
   state.mach = state.ias / 661;
   state.hdgDeg = yawToHeading(state.yaw);
@@ -114,14 +129,17 @@ function stepPhysics(dt, mapDef, acDef) {
   const flap = acDef.flaps[state.flapsIdx] || acDef.flaps[0];
   const destAp = getAirportById(mapDef, state.destId);
 
+  // Manual inputs
   let cmdPitch = clamp(state.controls.pitch + state.controls.joyPitch, -1, 1);
   let cmdRoll = clamp(state.controls.roll + state.controls.joyRoll, -1, 1);
   let cmdYaw = clamp(state.controls.yaw, -1, 1);
 
+  // Manual override disconnects AP
   if (state.ap.master && (Math.abs(cmdPitch) > 0.45 || Math.abs(cmdRoll) > 0.45)) {
     disengageAutopilot('CONTROL MANUAL');
   }
 
+  // Autopilot logic
   if (state.ap.master && !state.onGround && !state.stallWarn) {
     if (state.ap.nav) {
       const brg = getBearingDeg(state.x, state.z, destAp.x, destAp.z);
@@ -129,6 +147,7 @@ function stepPhysics(dt, mapDef, acDef) {
       const maxBank = acDef.category === 'mil' ? 42 : 26;
       const desiredBankRad = degToRad(clamp(err * 1.4, -maxBank, maxBank));
       const bankErr = desiredBankRad - state.roll;
+      // Note: positive roll = right wing down in our frame? Let's keep consistent sign below
       cmdRoll = clamp(bankErr * 2.4, -0.9, 0.9);
     }
     if (state.ap.alt) {
@@ -143,6 +162,7 @@ function stepPhysics(dt, mapDef, acDef) {
     }
   }
 
+  // Engine / throttle / afterburner / fuel
   const hasFuel = state.fuel > 0;
   const targetN1 = (state.engineOut || !hasFuel)
     ? 0
@@ -160,33 +180,58 @@ function stepPhysics(dt, mapDef, acDef) {
     if (state.fuel <= 0) state.abActive = false;
   }
 
+  // Smooth control-surface inertia / ramping + nonlinear exponential response curve
+  const expo = acDef.inputExpo || 1.55;
+  const rIn = acDef.rampIn || 3.8;
+  const rOut = acDef.rampReturn || 4.5;
+  const dRate = acDef.angDamp || 4.0;
+
+  const pRate = Math.abs(cmdPitch) > Math.abs(state.controls.smoothPitch) ? rIn : rOut;
+  const rRate = Math.abs(cmdRoll) > Math.abs(state.controls.smoothRoll) ? rIn : rOut;
+  const yRate = Math.abs(cmdYaw) > Math.abs(state.controls.smoothYaw) ? rIn : rOut;
+
+  state.controls.smoothPitch = lerp(state.controls.smoothPitch || 0, cmdPitch, Math.min(1, dt * pRate));
+  state.controls.smoothRoll = lerp(state.controls.smoothRoll || 0, cmdRoll, Math.min(1, dt * rRate));
+  state.controls.smoothYaw = lerp(state.controls.smoothYaw || 0, cmdYaw, Math.min(1, dt * yRate));
+
+  const effPitch = state.ap.master ? state.controls.smoothPitch : expoCurve(state.controls.smoothPitch, expo);
+  const effRoll = state.ap.master ? state.controls.smoothRoll : expoCurve(state.controls.smoothRoll, expo);
+  const effYaw = state.ap.master ? state.controls.smoothYaw : expoCurve(state.controls.smoothYaw, expo);
+
   const speedAuth = state.onGround
-    ? clamp(state.ias / (acDef.stallKts * 0.9), 0.15, 1)
-    : clamp(state.ias / (acDef.stallKts * 1.15), 0.45, 1.35);
+    ? clamp(state.ias / (acDef.stallKts * 0.95), 0.12, 1.0)
+    : clamp(state.ias / (acDef.stallKts * 1.25), 0.42, 1.15);
 
   const trimPitch = degToRad(state.trimDeg * 0.12);
-  const targetRollVel = cmdRoll * acDef.rollRate * speedAuth;
-  const targetPitchVel = (cmdPitch * acDef.pitchRate + (Math.abs(cmdPitch) < 0.05 ? trimPitch * 0.4 : 0)) * speedAuth;
-  const targetYawVel = -cmdYaw * acDef.yawRate * (state.onGround ? 1.1 : 0.85);
+  let targetRollVel = effRoll * acDef.rollRate * speedAuth;
+  // Gentle natural dihedral roll-leveling stability on civil aircraft when stick is neutral
+  if (!state.onGround && !state.stallWarn && acDef.category === 'civ' && Math.abs(cmdRoll) < 0.04) {
+    targetRollVel += clamp(-state.roll * 0.18, -0.07, 0.07);
+  }
+  const targetPitchVel = (effPitch * acDef.pitchRate + (Math.abs(cmdPitch) < 0.05 ? trimPitch * 0.35 : 0)) * speedAuth;
+  const targetYawVel = -effYaw * acDef.yawRate * (state.onGround ? 0.95 : 0.72);
 
-  state.rollVel = lerp(state.rollVel, targetRollVel, Math.min(1, dt * 8.5));
-  state.pitchVel = lerp(state.pitchVel, targetPitchVel, Math.min(1, dt * 8.0));
-  state.yawVel = lerp(state.yawVel, targetYawVel, Math.min(1, dt * 7.5));
+  state.rollVel = lerp(state.rollVel, targetRollVel, Math.min(1, dt * dRate));
+  state.pitchVel = lerp(state.pitchVel, targetPitchVel, Math.min(1, dt * dRate));
+  state.yawVel = lerp(state.yawVel, targetYawVel, Math.min(1, dt * (dRate * 0.95)));
 
   if (state.onGround) {
-    const rotSpeed = acDef.stallKts * 0.82;
+    // Allow smooth rotation when fast enough
+    const rotSpeed = acDef.stallKts * 0.85;
     if (state.ias >= rotSpeed || cmdPitch < 0) {
       state.pitch = clamp(state.pitch + state.pitchVel * dt, -0.05, 0.28);
     } else {
-      state.pitch = lerp(state.pitch, 0, Math.min(1, dt * 6));
+      state.pitch = lerp(state.pitch, 0, Math.min(1, dt * 5));
     }
-    state.roll = lerp(state.roll, 0, Math.min(1, dt * 8));
-    const steer = (-cmdRoll * 0.7 - cmdYaw) * clamp(state.ias / 25, 0.08, 0.65);
-    state.yaw += steer * dt * 0.9;
+    state.roll = lerp(state.roll, 0, Math.min(1, dt * 6));
+    // Smooth nosewheel steering on ground
+    const steer = (-effRoll * 0.45 - effYaw * 0.85) * clamp(state.ias / 30, 0.06, 0.48);
+    state.yaw += steer * dt * 0.72;
   } else {
     state.roll = clamp(state.roll + state.rollVel * dt, -Math.PI * 0.48, Math.PI * 0.48);
     state.pitch = clamp(state.pitch + state.pitchVel * dt, -Math.PI * 0.42, Math.PI * 0.42);
-    const turnRate = -Math.sin(state.roll) * (acDef.category === 'mil' ? 0.52 : 0.28) * clamp(140 / Math.max(80, state.ias), 0.35, 1.35);
+    // Realistic coordinated bank-to-turn yaw rate (derived from g * tan(bank) / V, smoothly clamped)
+    const turnRate = -Math.sin(state.roll) * (acDef.category === 'mil' ? 0.32 : 0.16) * clamp(140 / Math.max(85, state.ias), 0.32, 1.25);
     state.yaw += (turnRate + state.yawVel) * dt;
   }
 
@@ -230,6 +275,7 @@ function stepPhysics(dt, mapDef, acDef) {
   state.ias = state.speed * MS_TO_KTS * Math.sqrt(rho / 1.225);
   state.mach = (state.speed / 340.3);
 
+  // Heading & velocity vector
   state.hdgDeg = yawToHeading(state.yaw);
   const cosP = Math.cos(state.pitch);
   const sinP = Math.sin(state.pitch);
@@ -255,19 +301,22 @@ function stepPhysics(dt, mapDef, acDef) {
   }
 
   let climbRateMs = state.speed * sinP;
+  state.stallIntensity = lerp(state.stallIntensity || 0, state.stallWarn ? 1 : 0, Math.min(1, dt * (state.stallWarn ? 2.4 : 3.2)));
+
   if (!state.onGround) {
     if (state.stallWarn) {
-      // Genuine stall: severe lift loss, buffet, strong nose-drop, mild wing drop
+      // Genuine progressive stall: lift loss, buffet, natural nose-drop, mild wing drop
+      const si = clamp(state.stallIntensity, 0.25, 1.0);
       const sinkSeverity = clamp(1.2 - state.ias / Math.max(30, effStallKts), 0.35, 1.15);
-      climbRateMs -= 9.81 * (1.05 + sinkSeverity * 0.9);
-      state.pitchVel = lerp(state.pitchVel, -0.22, Math.min(1, dt * 3.5));
-      state.pitch = clamp(state.pitch - 0.24 * dt, -Math.PI * 0.42, Math.PI * 0.42);
+      climbRateMs -= 9.81 * (0.95 + sinkSeverity * 0.85) * si;
+      state.pitchVel = lerp(state.pitchVel, -0.20 * si, Math.min(1, dt * 2.8));
+      state.pitch = clamp(state.pitch - 0.20 * si * dt, -Math.PI * 0.42, Math.PI * 0.42);
       if (Math.abs(state.roll) > 0.04) {
-        state.roll = clamp(state.roll + Math.sign(state.roll) * 0.22 * dt, -Math.PI * 0.48, Math.PI * 0.48);
+        state.roll = clamp(state.roll + Math.sign(state.roll) * 0.16 * si * dt, -Math.PI * 0.48, Math.PI * 0.48);
       } else {
-        state.roll += Math.sin(state.simTime * 7.3) * 0.06 * dt;
+        state.roll += Math.sin(state.simTime * 6.8) * 0.04 * si * dt;
       }
-      state.camShake = Math.max(state.camShake, 0.42);
+      state.camShake = Math.max(state.camShake, 0.34 * si);
       disengageAutopilot('PÉRDIDA (STALL)');
     } else {
       const liftRatio = clamp((state.ias / Math.max(35, effStallKts)) ** 1.7, 0.15, 1.2);
@@ -280,6 +329,7 @@ function stepPhysics(dt, mapDef, acDef) {
   state.vz = -state.speed * cosP * sinY + state.windZ * (state.onGround ? 0 : 0.45);
   state.vy = state.onGround ? 0 : climbRateMs;
 
+  // Liftoff check
   if (state.onGround && state.ias >= baseStallKts * 0.95 && state.pitch > 0.045) {
     state.onGround = false;
     state.hasTakenOff = true;
@@ -287,14 +337,17 @@ function stepPhysics(dt, mapDef, acDef) {
     if (typeof showToast === 'function') showToast('¡En el aire! Tren arriba (G)');
   }
 
+  // Integrate position
   state.x += state.vx * dt;
   state.y += state.vy * dt;
   state.z += state.vz * dt;
 
+  // Keep inside map bounds softly
   const bound = mapDef.size * 0.48;
   state.x = clamp(state.x, -bound, bound);
   state.z = clamp(state.z, -bound, bound);
 
+  // Terrain / Runway collision
   const groundY = getTerrainHeight(state.x, state.z, mapDef);
   const wheelY = groundY + acDef.groundHeight;
   state.aglFt = Math.max(0, (state.y - wheelY) * M_TO_FT);
@@ -308,6 +361,7 @@ function stepPhysics(dt, mapDef, acDef) {
 
   if (state.y <= wheelY) {
     if (!state.onGround) {
+      // Touchdown!
       const vsFpm = state.vsFpm;
       state.touchdownFpm = Math.abs(Math.round(vsFpm));
       state.touchdownG = Number(state.gLoad.toFixed(2));
@@ -335,6 +389,7 @@ function stepPhysics(dt, mapDef, acDef) {
         return;
       }
 
+      // Safe landing!
       state.onGround = true;
       state.y = wheelY;
       state.vy = 0;
@@ -349,6 +404,7 @@ function stepPhysics(dt, mapDef, acDef) {
         if (typeof showToast === 'function') {
           showToast(`Toma en ${apSurf.airport.id} (${state.touchdownFpm} fpm)`);
         }
+        // Check if destination reached (after taking off or in approach mode)
         if (state.hasTakenOff && apSurf.airport.id === state.destId) {
           const grade = state.touchdownFpm < 180 ? 'SUAVE' : state.touchdownFpm < 360 ? 'BUENO' : state.touchdownFpm < 620 ? 'DURO' : 'REBOTE';
           if (typeof AudioSys !== 'undefined') AudioSys.playSuccess();
@@ -368,6 +424,7 @@ function stepPhysics(dt, mapDef, acDef) {
     }
   }
 
+  // Warnings
   state.overspeedWarn = state.ias > acDef.vneKts;
   state.gearWarn = !state.onGround && acDef.hasRetractGear && !state.gearDown && state.aglFt < 420 && state.ias < acDef.stallKts * 1.45;
   if (!state.onGround && state.aglFt < 550 && state.vsFpm < -1400) {
@@ -378,6 +435,7 @@ function stepPhysics(dt, mapDef, acDef) {
     state.gpwsWarn = '';
   }
 
+  // Camera shake decay
   state.camShake = Math.max(0, state.camShake - dt * 2.2);
   if (state.stallWarn) state.camShake = Math.max(state.camShake, 0.25);
   if (state.overspeedWarn) state.camShake = Math.max(state.camShake, 0.2);
@@ -421,6 +479,7 @@ function updateCamera(dt, mapDef, acDef) {
     camera.fov = 56 + Math.min(11, state.ias * 0.09);
     camera.updateProjectionMatrix();
   } else if (state.cameraIndex === 1) {
+    // Pro Cockpit / HUD Camera (per-aircraft tuned offset)
     const cp = acDef.cams.cockpit;
     camera.position.copy(aircraftGroup.position)
       .addScaledVector(fwd, cp.x)
@@ -435,6 +494,7 @@ function updateCamera(dt, mapDef, acDef) {
     camera.fov = cp.fov;
     camera.updateProjectionMatrix();
   } else if (state.cameraIndex === 2) {
+    // Wing / Nacelle view
     const w = acDef.cams.wing;
     camera.position.copy(aircraftGroup.position)
       .addScaledVector(fwd, w.x)
@@ -448,6 +508,7 @@ function updateCamera(dt, mapDef, acDef) {
     camera.fov = w.fov;
     camera.updateProjectionMatrix();
   } else if (state.cameraIndex === 3) {
+    // Nose / Bumper cam
     const n = acDef.cams.nose;
     camera.position.copy(aircraftGroup.position)
       .addScaledVector(fwd, n.x)
@@ -458,6 +519,7 @@ function updateCamera(dt, mapDef, acDef) {
     camera.fov = n.fov;
     camera.updateProjectionMatrix();
   } else if (state.cameraIndex === 4) {
+    // Cinematic Flyby cam
     const dist = camera.position.distanceTo(aircraftGroup.position);
     if (dist > 480 || flybyPos.lengthSq() === 0) {
       flybyPos.copy(aircraftGroup.position)
@@ -470,6 +532,7 @@ function updateCamera(dt, mapDef, acDef) {
     camera.fov = 48;
     camera.updateProjectionMatrix();
   } else if (state.cameraIndex === 5) {
+    // Control Tower cam (nearest airport)
     let nearest = mapDef.airports[0];
     let bestD = Infinity;
     for (const ap of mapDef.airports) {
@@ -481,6 +544,7 @@ function updateCamera(dt, mapDef, acDef) {
     camera.fov = clamp(50 - bestD * 0.008, 18, 52);
     camera.updateProjectionMatrix();
   } else {
+    // Tail / Tactical cam
     const t = acDef.cams.tail;
     camTargetPos.copy(aircraftGroup.position)
       .addScaledVector(fwd, t.x)
