@@ -32,9 +32,13 @@ const AIRCRAFT_DEFS = [
     hasRetractGear: false,
     maxG: 3.8,
     minG: -1.5,
-    rollRate: 1.65,
-    pitchRate: 1.25,
-    yawRate: 0.72,
+    rollRate: 0.42,
+    pitchRate: 0.28,
+    yawRate: 0.21,
+    inputExpo: 1.65,
+    rampIn: 3.8,
+    rampReturn: 4.5,
+    angDamp: 4.2,
     wingArea: 16.2,
     dragBase: 0.032,
     gearDrag: 0.015,
@@ -78,9 +82,13 @@ const AIRCRAFT_DEFS = [
     hasRetractGear: true,
     maxG: 2.5,
     minG: -1.0,
-    rollRate: 1.18,
-    pitchRate: 0.92,
-    yawRate: 0.45,
+    rollRate: 0.35,
+    pitchRate: 0.22,
+    yawRate: 0.17,
+    inputExpo: 1.70,
+    rampIn: 2.9,
+    rampReturn: 3.6,
+    angDamp: 3.2,
     wingArea: 122.6,
     dragBase: 0.024,
     gearDrag: 0.035,
@@ -124,9 +132,13 @@ const AIRCRAFT_DEFS = [
     hasRetractGear: true,
     maxG: 9.0,
     minG: -3.0,
-    rollRate: 3.1,
-    pitchRate: 1.95,
-    yawRate: 0.92,
+    rollRate: 0.90,
+    pitchRate: 0.49,
+    yawRate: 0.31,
+    inputExpo: 1.45,
+    rampIn: 4.8,
+    rampReturn: 5.5,
+    angDamp: 5.0,
     wingArea: 27.9,
     dragBase: 0.022,
     gearDrag: 0.04,
@@ -169,9 +181,13 @@ const AIRCRAFT_DEFS = [
     hasRetractGear: true,
     maxG: 9.5,
     minG: -3.5,
-    rollRate: 2.85,
-    pitchRate: 2.2,
-    yawRate: 1.08,
+    rollRate: 0.84,
+    pitchRate: 0.52,
+    yawRate: 0.35,
+    inputExpo: 1.45,
+    rampIn: 4.6,
+    rampReturn: 5.4,
+    angDamp: 4.8,
     wingArea: 78.0,
     dragBase: 0.019,
     gearDrag: 0.038,
@@ -265,6 +281,7 @@ const MAP_DEFS = [
 ];
 
 const MISSIONS = [
+  // Free flight works on ANY map using user-chosen origin/destination
   {
     id: 'free',
     mapId: 'any',
@@ -275,6 +292,7 @@ const MISSIONS = [
     windZ: 0,
     engineOut: false
   },
+  // Archipelago missions
   {
     id: 'arch_xc',
     mapId: 'archipelago',
@@ -324,6 +342,7 @@ const MISSIONS = [
     windZ: 2.0,
     engineOut: true
   },
+  // Alpine missions
   {
     id: 'alp_xc',
     mapId: 'alpine',
@@ -360,6 +379,7 @@ const MISSIONS = [
     recommendedAc: 'interceptor',
     windZ: 5.0
   },
+  // Desert missions
   {
     id: 'des_xc',
     mapId: 'desert',
@@ -407,12 +427,13 @@ const GUIDE_CONTENT = {
     { title: 'Cinta de Rumbo (HDG)', text: 'Parte superior. Rumbo magnético actual (000°–360°). El rombo/marca ámbar señala la dirección directa hacia el aeropuerto de destino.' },
     { title: 'G-Meter y Ángulo de Ataque (AoA)', text: 'Muestra la carga G actual (los cazas aguantan hasta 9G) y el AoA. Si el AoA sube demasiado a baja velocidad, suena la alerta de pérdida (STALL).' },
     { title: 'Empuje (N1 / RPM) y Combustible', text: 'Porcentaje de potencia del motor. En cazas militares, superar el 100% activa el postquemador (AB) con máximo empuje y mayor consumo.' },
-    { title: 'Minimapa / Radar de Navegación', text: 'Esquina inferior derecha. Muestra tu posición, todos los aeropuertos y bases militares del mapa, la ruta activa y la distancia/rumbo al destino.' }
+    { title: 'PFD Estilo Airbus (I)', text: 'Pantalla Primaria de Vuelo con FMA superior (SPEED, G/S, LOC, AP1, FD, A/THR), horizonte artificial azul/marrón, barras verdes del Director de Vuelo (FD), cintas de velocidad/altitud con tambor verde, VSI trapezoidal, QNH 1013, radioaltímetro y diamantes ILS (LOC/G/S).' },
+    { title: 'Radar Dinámico Móvil (T / U)', text: 'Esquina inferior derecha. Se centra en tu avión y gira/desplaza aeropuertos, pistas y ruta en tiempo real. Pulsa T para alternar Track-Up / North-Up y U para cambiar el alcance (10 / 20 / 40 km).' }
   ],
   controls: [
     { title: 'Vuelo Primario', text: 'W/S o ↑/↓ para cabeceo (nariz abajo/arriba). A/D o ←/→ para alabeo (virajes rápidos). Q/E para timón de dirección (yaw).' },
-    { title: 'Empuje y Postquemador', text: 'Shift/Ctrl o el control deslizante inferior ajustan potencia. R activa reversa en aviones comerciales. K activa/desactiva Postquemador (AB) en cazas.' },
-    { title: 'Tren, Flaps y Aerofrenos', text: 'G: Tren de aterrizaje. F: Flaps por etapas (más sustentación a baja velocidad). Botón AIRBRK: Aerofreno/spoilers. B / Espacio: Frenos de rueda.' },
+    { title: 'Empuje y Postquemador', text: 'Shift /Ctrl o el control deslizante inferior ajustan potencia. R activa reversa en aviones comerciales. K activa/desactiva Postquemador (AB) en cazas.' },
+    { title: 'Tren, Flaps y Aerofrenos', text: 'G: Tren de aterrizaje. F: Flaps por etapas (más sustentación a baja velocidad). S / boton AIRBRK: Aerofreno/spoilers. B / Espacio: Frenos de rueda.' },
     { title: 'Trim y Luces', text: '[ y ] ajustan el compensador (trim) para mantener el morro estable sin sujetar el mando. L enciende o apaga las luces de navegación y aterrizaje.' },
     { title: 'Cámaras y Utilidades', text: 'C alterna entre las 7 cámaras (Persecución, Cabina/HUD, Ala, Morro, Flyby, Torre y Cola). H abre esta guía. P pausa. M silencia audio.' },
     { title: 'Piloto Automático', text: 'Z: AP Master. N: Modo NAV/HDG hacia destino. V: ALT Hold. X: Auto-Throttle (SPD). Mover con fuerza el mando desconecta el AP automáticamente.' }
@@ -431,7 +452,7 @@ const GUIDE_CONTENT = {
     { title: 'Desconexión de Seguridad', text: 'Un movimiento brusco del mando, entrar en pérdida o tocar tierra desconectará el piloto automático con aviso acústico.' }
   ],
   flight: [
-    { title: '1. Despegue', text: 'Suelta frenos, flaps en primera etapa (10°–15°), empuje al 100% (o AB en cazas). Tira suavemente de la palanca al alcanzar velocidad de rotación.' },
+    { title: '1. Despegue', text: 'Aplica frenos fuera, flaps en primera etapa (10°–15°), empuje al 100% (o AB en cazas). Tira suavemente de la palanca al alcanzar velocidad de rotación.' },
     { title: '2. Ascenso y Crucero', text: 'Retrae tren (G) y flaps (F) tras despegar. Sube a altitud de crucero y activa AP MASTER + NAV + ALT + SPD si quieres volar relajado.' },
     { title: '3. Navegación', text: 'Sigue el marcador ámbar de la cinta superior o la línea punteada del minimapa hacia el aeropuerto destino.' },
     { title: '4. Aproximación y Aterrizaje', text: 'Reduce empuje, despliega aerofreno si vas rápido, baja flaps progresivamente y baja el tren (G). Busca velocidad de aproximación y desciende suavemente.' },
@@ -439,6 +460,7 @@ const GUIDE_CONTENT = {
   ]
 };
 
+// Math / Navigation utilities
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const degToRad = d => d * Math.PI / 180;
@@ -454,15 +476,19 @@ function normHeading(deg) {
 }
 
 function angleDiffDeg(target, current) {
-  return (target - current + 540) % 360 - 180;
+  let d = (target - current + 540) % 360 - 180;
+  return d;
 }
 
 function getDistanceM(x1, z1, x2, z2) {
   return Math.hypot(x2 - x1, z2 - z1);
 }
 
+// Heading where +X is 090° (East) and -Z is 000° (North)
 function getBearingDeg(x1, z1, x2, z2) {
-  return normHeading(radToDeg(Math.atan2(x2 - x1, -(z2 - z1))));
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  return normHeading(radToDeg(Math.atan2(dx, -dz)));
 }
 
 function headingToYaw(hdgDeg) {
@@ -485,14 +511,18 @@ function getAirportById(mapDef, id) {
   return mapDef.airports.find(ap => ap.id === id) || mapDef.airports[0];
 }
 
+// Shared mutable simulation state
 const state = {
-  mode: 'menu',
+  mode: 'menu', // 'menu' | 'playing' | 'paused' | 'debrief'
   acId: 'airliner',
   mapId: 'archipelago',
   missionId: 'arch_xc',
   originId: 'SKOR',
   destId: 'ISLN',
   cameraIndex: 0,
+  pfdVisible: true,
+  radarMode: 'track', // 'track' (track-up, aircraft facing up) | 'north' (north-up)
+  radarRangeKm: 20,   // 10 | 20 | 40
   simTime: 0,
   missionTime: 0,
   x: 0, y: 10, z: 0,
@@ -536,6 +566,7 @@ const state = {
   windX: 0,
   camShake: 0,
   stallWarn: false,
+  stallIntensity: 0,
   gpwsWarn: '',
   gearWarn: false,
   overspeedWarn: false,
@@ -552,6 +583,9 @@ const state = {
     roll: 0,
     yaw: 0,
     joyPitch: 0,
-    joyRoll: 0
+    joyRoll: 0,
+    smoothPitch: 0,
+    smoothRoll: 0,
+    smoothYaw: 0
   }
 };
