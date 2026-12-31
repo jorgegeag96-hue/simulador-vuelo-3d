@@ -17,20 +17,20 @@
 <div id="top-bar">
   <div class="top-group">
     <div class="telemetry-strip glass">
-      <div class="tel-item"><span class="tel-label">IAS</span><span class="tel-val cyan" id="tel-ias">0</span></div>
-      <div class="tel-item"><span class="tel-label">ALT</span><span class="tel-val" id="tel-alt">0</span></div>
-      <div class="tel-item"><span class="tel-label">VS</span><span class="tel-val" id="tel-vs">0</span></div>
-      <div class="tel-item"><span class="tel-label">HDG</span><span class="tel-val emerald" id="tel-hdg">090°</span></div>
+      <div class="tel-item"><span class="tel-label">Velocidad kt</span><span class="tel-val cyan" id="tel-ias">0</span></div>
+      <div class="tel-item"><span class="tel-label">Altitud ft</span><span class="tel-val" id="tel-alt">0</span></div>
+      <div class="tel-item"><span class="tel-label">Subida ft/min</span><span class="tel-val" id="tel-vs">0</span></div>
+      <div class="tel-item"><span class="tel-label">Rumbo</span><span class="tel-val emerald" id="tel-hdg">090°</span></div>
       <div class="tel-item"><span class="tel-label" id="tel-eng-lbl">N1</span><span class="tel-val" id="tel-n1">22%</span></div>
-      <div class="tel-item"><span class="tel-label">G</span><span class="tel-val" id="tel-g">1.0</span></div>
-      <div class="tel-item"><span class="tel-label">DEST</span><span class="tel-val amber" id="tel-dest">—</span></div>
-      <div class="tel-item"><span class="tel-label">FUEL</span><span class="tel-val" id="tel-fuel">100%</span></div>
+      <div class="tel-item"><span class="tel-label">Fuerza G</span><span class="tel-val" id="tel-g">1.0</span></div>
+      <div class="tel-item"><span class="tel-label">Destino</span><span class="tel-val amber" id="tel-dest">—</span></div>
+      <div class="tel-item"><span class="tel-label">Combustible</span><span class="tel-val" id="tel-fuel">100%</span></div>
       <div class="tel-item hide-sm"><span class="tel-label">VIENTO</span><span class="tel-val amber" id="tel-wind">0 kt</span></div>
     </div>
   </div>
   <div class="top-group">
     <button class="icon-btn" id="btn-cam" title="Cambiar cámara (C)">🎥 <span id="cam-label">Persecución</span></button>
-    <button class="icon-btn" id="btn-pfd" title="Mostrar/ocultar PFD Airbus (I)">🧭 PFD</button>
+    <button class="icon-btn" id="btn-pfd" title="Mostrar/ocultar PFD Airbus (I)">🧭 Instrumentos</button>
     <button class="icon-btn" id="btn-radar-mode" title="Alternar Radar Track-Up / North-Up (T)">◎ <span id="radar-mode-lbl">TRK</span></button>
     <button class="icon-btn" id="btn-radar-rng" title="Cambiar rango de radar (U)"><span id="radar-rng-lbl">20k</span></button>
     <button class="icon-btn" id="btn-guide" title="Guía / Cabina (H)">📘 Guía</button>
@@ -48,7 +48,7 @@
 <div id="flight-controls">
   <div class="ctrl-panel">
     <div class="throttle-wrap glass">
-      <span class="throttle-label" id="thr-lbl">N1 / EMP</span>
+      <span class="throttle-label" id="thr-lbl">Acelerador</span>
       <span class="throttle-val" id="thr-val">0%</span>
       <div class="throttle-track" id="throttle-track">
         <div class="throttle-ab-zone" id="throttle-ab-zone"></div>
@@ -57,8 +57,8 @@
         <div class="throttle-knob" id="throttle-knob" style="bottom: 18%;"></div>
       </div>
       <div class="thr-btn-row">
-        <button class="mini-btn" id="btn-rev" title="Reversa (R)">REV</button>
-        <button class="mini-btn ab-btn" id="btn-ab" title="Postquemador (Shift / K)">AB</button>
+        <button class="mini-btn" id="btn-rev" data-key="R" title="Reversa (R)">Reversa</button>
+        <button class="mini-btn ab-btn" id="btn-ab" data-key="K" title="Postquemador (Shift / K)">Turbo</button>
       </div>
     </div>
   </div>
@@ -66,22 +66,22 @@
   <div class="center-docks">
     <!-- Autopilot Strip -->
     <div class="ap-dock glass">
-      <span class="dock-tag">AP</span>
-      <button class="sys-btn ap-btn" id="btn-ap" title="Piloto Automático Maestro (Z)"><span class="dot" id="dot-ap"></span>MASTER</button>
-      <button class="sys-btn ap-btn" id="btn-ap-nav" title="Rumbo / NAV al destino (N)"><span class="dot" id="dot-ap-nav"></span>NAV</button>
-      <button class="sys-btn ap-btn" id="btn-ap-alt" title="Mantener Altitud (V)"><span class="dot" id="dot-ap-alt"></span>ALT <span id="ap-alt-val">3500</span></button>
-      <button class="sys-btn ap-btn" id="btn-ap-spd" title="Auto-Throttle / Velocidad (X)"><span class="dot" id="dot-ap-spd"></span>SPD <span id="ap-spd-val">220</span></button>
+      <span class="dock-tag">Automático</span>
+      <button class="sys-btn ap-btn" id="btn-ap" data-key="Z" title="Piloto Automático Maestro (Z)"><span class="dot" id="dot-ap"></span>Piloto automático</button>
+      <button class="sys-btn ap-btn" id="btn-ap-nav" data-key="N" title="Rumbo / NAV al destino (N)"><span class="dot" id="dot-ap-nav"></span>Seguir ruta</button>
+      <button class="sys-btn ap-btn" id="btn-ap-alt" data-key="V" title="Mantener Altitud (V)"><span class="dot" id="dot-ap-alt"></span>Mantener altitud <span id="ap-alt-val">3500</span></button>
+      <button class="sys-btn ap-btn" id="btn-ap-spd" data-key="X" title="Auto-Throttle / Velocidad (X)"><span class="dot" id="dot-ap-spd"></span>Mantener velocidad <span id="ap-spd-val">220</span></button>
     </div>
 
     <!-- Systems Dock -->
     <div class="sys-dock glass">
-      <button class="sys-btn on" id="btn-gear" title="Tren de aterrizaje (G)"><span class="dot green" id="dot-gear"></span>TREN</button>
-      <button class="sys-btn" id="btn-flaps" title="Flaps (F)">FLAPS <span id="flaps-val">0°</span></button>
-      <button class="sys-btn" id="btn-spoilers" title="Aerofreno / Spoilers (S / E)"><span class="dot" id="dot-spoilers"></span>AIRBRK</button>
-      <button class="sys-btn" id="btn-brake" title="Frenos de rueda (B / Espacio)">FRENOS</button>
-      <button class="sys-btn on" id="btn-lights" title="Luces (L)"><span class="dot green" id="dot-lights"></span>LUCES</button>
-      <button class="sys-btn trim-btn" id="btn-trim-dn" title="Trim morro abajo ([)">TRM−</button>
-      <button class="sys-btn trim-btn" id="btn-trim-up" title="Trim morro arriba (])">TRM+</button>
+      <button class="sys-btn on" id="btn-gear" data-key="G" title="Tren de aterrizaje (G)"><span class="dot green" id="dot-gear"></span><span id="gear-estado">Tren abajo</span></button>
+      <button class="sys-btn" id="btn-flaps" data-key="F" title="Flaps (F)">Flaps <span id="flaps-val">0°</span></button>
+      <button class="sys-btn" id="btn-spoilers" data-key="E" title="Aerofreno / Spoilers (S / E)"><span class="dot" id="dot-spoilers"></span>Aerofrenos</button>
+      <button class="sys-btn" id="btn-brake" data-key="B" title="Frenos de rueda (B / Espacio)">Frenos de rueda</button>
+      <button class="sys-btn on" id="btn-lights" data-key="L" title="Luces (L)"><span class="dot green" id="dot-lights"></span>Luces</button>
+      <button class="sys-btn trim-btn" id="btn-trim-dn" data-key="[" title="Trim morro abajo ([)">Compensar: bajar morro</button>
+      <button class="sys-btn trim-btn" id="btn-trim-up" data-key="]" title="Trim morro arriba (])">Compensar: subir morro</button>
     </div>
   </div>
 
@@ -200,7 +200,9 @@
 
 <script src="js/data.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/detail.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/airport_extra.js"></script>
 <script src="js/aircraft.js"></script>
 <script src="js/physics.js"></script>
 <script src="js/hud.js"></script>
